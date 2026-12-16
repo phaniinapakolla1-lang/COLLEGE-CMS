@@ -27,6 +27,7 @@ import { ProxySubstitutionPage } from './pages/shared/ProxySubstitutionPage';
 import { AttendanceReportsPage } from './pages/shared/AttendanceReportsPage';
 import { OnboardingStaffPortal } from './pages/onboarding/OnboardingStaffPortal';
 import { UserRole } from './types/erp';
+import { reportTechnicalError } from './lib/errorReporting';
 
 const RequireRole: React.FC<{ allowed: UserRole[]; children: React.ReactNode }> = ({ allowed, children }) => {
   const { profile } = useAuth();
@@ -103,6 +104,9 @@ class AppErrorBoundary extends React.Component<
   }
   static getDerivedStateFromError(error: Error) {
     return { hasError: true, message: error?.message || 'Unexpected rendering error' };
+  }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    reportTechnicalError('react_render_error', error, { componentStack: info.componentStack });
   }
   render() {
     if (this.state.hasError) {
