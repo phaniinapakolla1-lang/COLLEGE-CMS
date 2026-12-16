@@ -495,7 +495,7 @@ export const CalendarPage: React.FC = () => {
           </div>
           <div style={{ minWidth: 155, flex: '1 1 155px' }}>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>From date</label>
-            <input aria-label="Calendar events from date" type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} />
+            <input aria-label="Calendar events from date" type="date" value={dateFromFilter} onChange={(e) => { const nextDate = e.target.value; setDateFromFilter(nextDate); if (nextDate && dateToFilter && dateToFilter < nextDate) setDateToFilter(nextDate); }} />
           </div>
           <div style={{ minWidth: 155, flex: '1 1 155px' }}>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>To date</label>
