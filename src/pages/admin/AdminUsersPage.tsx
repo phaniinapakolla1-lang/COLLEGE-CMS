@@ -398,9 +398,11 @@ export const AdminUsersPage: React.FC = () => {
           if (dErr) throw dErr;
         }
         if (role === 'student') {
+          const approvalRollNo = d.rollNo.trim() || `TEMP-${id.replace(/-/g, '').slice(0, 8)}`;
           const spPayload: Record<string, any> = {
             user_id: id,
-            roll_no: d.rollNo.trim() || `TEMP-${id.replace(/-/g, '').slice(0, 8)}`,
+            roll_no: approvalRollNo,
+            student_code: approvalRollNo,
             admission_year: activeBatches.find((b) => b.id === d.batchId)?.start_year || new Date().getFullYear(),
           };
           if (d.collegeCodeId) spPayload.college_code_id = d.collegeCodeId;
