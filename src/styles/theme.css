@@ -4018,3 +4018,103 @@ html, body, #root {
     max-width: 100% !important;
   }
 }
+
+
+/* v5.8.59 — final cross-page mobile usability layer */
+@media (max-width: 768px) {
+  .erp-content {
+    min-width: 0;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  .erp-content [style*="grid-template-columns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .erp-content .page-header > div:last-child {
+    width: 100%;
+    justify-content: flex-start;
+    align-items: stretch;
+  }
+  .erp-content .page-header > div:last-child > .btn {
+    flex: 1 1 auto;
+  }
+  .erp-content .card,
+  .erp-content .kpi-card,
+  .erp-content .dashboard-panel {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .erp-content input,
+  .erp-content select,
+  .erp-content textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .erp-content .erp-table-wrap,
+  .erp-content .directory-table-wrap {
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .erp-content .btn {
+    min-height: 42px;
+    touch-action: manipulation;
+  }
+  .erp-v2-dropdown-menu {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .erp-confirm-backdrop {
+    align-items: flex-end !important;
+    padding: 12px !important;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .erp-confirm-dialog {
+    width: 100% !important;
+    max-width: 520px !important;
+    border-radius: 16px !important;
+  }
+  .global-query-status-popup {
+    top: auto !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+@media (max-width: 380px) {
+  .erp-content .metric-grid,
+  .erp-content .erp-v2-kpi-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .erp-content .btn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+.erp-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(3px);
+}
+.erp-confirm-dialog {
+  width: min(440px, 100%);
+  padding: 22px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+}
