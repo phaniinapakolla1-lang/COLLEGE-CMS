@@ -398,7 +398,7 @@ export const AdminUsersPage: React.FC = () => {
           if (dErr) throw dErr;
         }
         if (role === 'student') {
-          const approvalRollNo = d.rollNo.trim() || `TEMP-${id.replace(/-/g, '').slice(0, 8)}`;
+          const approvalRollNo = (d.rollNo.trim() || `TEMP-${id.replace(/-/g, '').slice(0, 8)}`).toUpperCase();
           const spPayload: Record<string, any> = {
             user_id: id,
             roll_no: approvalRollNo,
