@@ -591,6 +591,11 @@ export const AttendanceReportsPage: React.FC = () => {
           <button type="button" className="btn btn-primary" onClick={() => triggerPrint('bulk_individual_slips')}>
             <Printer size={14} /> Print Bulk Student Slips ({bulkMatrix.rows.length})
           </button>
+          {tab === 'monthly' && (
+            <button type="button" className="btn btn-primary" onClick={() => triggerPrint('monthly_register')} disabled={monthlyRegister.rows.length === 0}>
+              <Printer size={14} /> Print Monthly Register (A4 Landscape)
+            </button>
+          )}
         </div>
       </div>
 
@@ -629,6 +634,11 @@ export const AttendanceReportsPage: React.FC = () => {
             <Filter size={15} /> Report Filters
           </div>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{filterSummary}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => applyDailyDate(0)}>Today&apos;s Attendance</button>
+          <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => applyDailyDate(-1)}>Yesterday&apos;s Attendance</button>
+          <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setFilters((current) => ({ ...current, fromDate: '', toDate: '' }))}>Clear Date Range</button>
         </div>
         {/* OU 3-Band Attendance Eligibility Strip: >=75% Eligible | 65%-74.9% Condonation | <65% Detained */}
       <div
@@ -682,12 +692,26 @@ export const AttendanceReportsPage: React.FC = () => {
         </div>
       </div>
 
-      {dateRangeInvalid && (
+      {dateRangeInvalid && tab !== 'monthly' && (
           <div className="badge badge-danger" style={{ marginBottom: 10, padding: '6px 10px', display: 'inline-block' }}>
             From Date cannot be later than To Date. Adjust the date range to view attendance records.
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 10, alignItems: 'end' }}>
+          {tab === 'monthly' && (
+            <>
+              <div><label style={{ fontSize: 12, fontWeight: 600 }}>Month</label>
+                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
+                  {MONTH_LABELS.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
+                </select>
+              </div>
+              <div><label style={{ fontSize: 12, fontWeight: 600 }}>Year</label>
+                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                  {availableYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </div>
+            </>
+          )}
           {departmentOptions.length > 0 && (
             <div>
               <label style={{ fontSize: 12, fontWeight: 600 }}>Department</label>
@@ -770,7 +794,10 @@ export const AttendanceReportsPage: React.FC = () => {
           By Subject ({subjectRows.length})
         </button>
         <button type="button" className={`btn ${tab === 'date' ? 'btn-primary' : ''}`} onClick={() => setTab('date')}>
-          <Calendar size={14} /> By Date / Session ({dateRows.length})
+          <Calendar size={14} /> Daily Attendance ({dateRows.length})
+        </button>
+        <button type="button" className={`btn ${tab === 'monthly' ? 'btn-primary' : ''}`} onClick={() => setTab('monthly')}>
+          <Calendar size={14} /> Monthly Register ({monthlyRegister.rows.length})
         </button>
       </div>
 
@@ -975,6 +1002,46 @@ export const AttendanceReportsPage: React.FC = () => {
           </div>
         )}
 
+        {tab === 'monthly' && (
+          <div className="erp-table-wrap" style={{ overflowX: 'auto' }}>
+            <div className="no-print" style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: 12 }}>
+              <strong>{MONTH_LABELS[selectedMonth - 1]} {selectedYear}</strong> · {monthlyRegister.totals.studentCount} students · {monthlyRegister.totals.uniqueSessions} sessions · {monthlyRegister.totals.pct}% attendance.
+              {' '}P = Present, L = Late, A = Absent, OD = On Duty. A dash means no attendance entry was recorded for that student on that date; it is not counted as an absence.
+            </div>
+            <table className="erp-table attendance-monthly-register-table" style={{ minWidth: Math.max(1050, 500 + monthlyRegister.days.length * 48) }}>
+              <thead><tr>
+                <th>Roll No</th><th>Student Name</th><th>Class / Section</th>
+                {monthlyRegister.days.map((day) => <th key={'m-head-' + day} title={formatMonthDayHeading(selectedYear, selectedMonth, day)} style={{ textAlign: 'center', minWidth: 40 }}>{formatMonthDayHeading(selectedYear, selectedMonth, day)}</th>)}
+                <th>Sessions</th><th>P</th><th>L</th><th>A</th><th>OD</th><th>Attendance %</th>
+              </tr></thead>
+              <tbody>
+                {monthlyRegister.rows.length === 0 ? (
+                  <tr><td colSpan={9 + monthlyRegister.days.length} style={{ color: 'var(--text-muted)' }}>No attendance entries found for {MONTH_LABELS[selectedMonth - 1]} {selectedYear} with the selected filters.</td></tr>
+                ) : monthlyRegister.rows.map((row) => (
+                  <tr key={'month-' + row.student_id}>
+                    <td className="mono">{row.roll_no}</td><td style={{ fontWeight: 600 }}>{row.student_name}</td><td>{row.class_label}</td>
+                    {monthlyRegister.days.map((day) => {
+                      const cell = row.days[day];
+                      const cellColor = !cell ? 'var(--text-muted)' : cell.absent ? 'var(--danger)' : cell.late ? 'var(--warning)' : 'var(--success)';
+                      const cellTitle = cell ? ('Present: ' + cell.present + ', Late: ' + cell.late + ', Absent: ' + cell.absent + ', OD: ' + cell.od) : 'No attendance entry recorded';
+                      return <td key={'month-' + row.student_id + '-' + day} title={cellTitle} className="mono" style={{ textAlign: 'center', fontSize: 11, fontWeight: cell ? 700 : 400, color: cellColor }}>{formatMonthlyDay(cell)}</td>;
+                    })}
+                    <td className="mono">{row.conducted}</td><td className="mono">{row.present}</td><td className="mono">{row.late}</td><td className="mono">{row.absent}</td><td className="mono">{row.od}</td>
+                    <td className="mono"><strong style={{ color: row.pct >= 75 ? 'var(--success)' : 'var(--danger)' }}>{row.pct}%</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+              {monthlyRegister.rows.length > 0 && (
+                <tfoot><tr style={{ fontWeight: 700, background: 'var(--surface-alt)' }}>
+                  <td colSpan={3}>Monthly Total ({monthlyRegister.totals.studentCount} Students)</td>
+                  {monthlyRegister.days.map((day) => <td key={'month-total-' + day} className="mono" style={{ textAlign: 'center', fontSize: 11 }}>{formatMonthlyDay(monthlyRegister.dayTotals[day])}</td>)}
+                  <td className="mono">{monthlyRegister.totals.conducted}</td><td className="mono">{monthlyRegister.totals.present}</td><td className="mono">{monthlyRegister.totals.late}</td><td className="mono">{monthlyRegister.totals.absent}</td><td className="mono">{monthlyRegister.totals.od}</td><td className="mono">{monthlyRegister.totals.pct}%</td>
+                </tr></tfoot>
+              )}
+            </table>
+          </div>
+        )}
+
         {tab === 'date' && (
           <div className="erp-table-wrap">
             <table className="erp-table">
@@ -1012,38 +1079,68 @@ export const AttendanceReportsPage: React.FC = () => {
       </div>
 
       {/* Complete Official A4 Print Report: Mode 1 (Bulk Register + All 4 Summary Tables) OR Mode 2 (Bulk Individual Student Slips) */}
-      <div className="print-only attendance-print-sheet">
+      <div className={printMode === "monthly_register" ? "print-only attendance-print-sheet attendance-monthly-print-sheet" : "print-only attendance-print-sheet"}>
         <div className="attendance-print-header">
           <h2 style={{ margin: 0, fontSize: '14pt' }}>
-            {collegeName} — {printMode === 'bulk_individual_slips' ? 'Bulk Individual Student Attendance Slips' : 'Complete Bulk Attendance Report'}
+            {collegeName} — {printMode === 'monthly_register' ? 'Monthly Attendance Register' : printMode === 'bulk_individual_slips' ? 'Bulk Individual Student Attendance Slips' : 'Complete Bulk Attendance Report'}
           </h2>
-          <div style={{ fontSize: '9pt', marginTop: 4 }}>{filterSummary} · Printed on {new Date().toLocaleString()}</div>
+          <div style={{ fontSize: '9pt', marginTop: 4 }}>{printMode === 'monthly_register' ? monthlyFilterSummary : filterSummary} · Printed on {new Date().toLocaleString()}</div>
         </div>
 
         <div className="attendance-print-summary">
           <div className="attendance-print-kpi">
             <div className="k-label">Overall Attendance %</div>
-            <div className="k-val">{overall.totalMarks > 0 ? `${overall.overallPct}%` : '—'}</div>
+            <div className="k-val">{printMode === 'monthly_register' ? `${monthlyRegister.totals.pct}%` : overall.totalMarks > 0 ? `${overall.overallPct}%` : '—'}</div>
           </div>
           <div className="attendance-print-kpi">
             <div className="k-label">Students Tracked</div>
-            <div className="k-val">{overall.uniqueStudents}</div>
+            <div className="k-val">{printMode === 'monthly_register' ? monthlyRegister.totals.studentCount : overall.uniqueStudents}</div>
           </div>
           <div className="attendance-print-kpi">
             <div className="k-label">Conducted Sessions</div>
-            <div className="k-val">{overall.uniqueSessions}</div>
+            <div className="k-val">{printMode === 'monthly_register' ? monthlyRegister.totals.uniqueSessions : overall.uniqueSessions}</div>
           </div>
           <div className="attendance-print-kpi">
             <div className="k-label">P / L / A Marks</div>
-            <div className="k-val">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</div>
+            <div className="k-val">{printMode === 'monthly_register' ? `${monthlyRegister.totals.present} / ${monthlyRegister.totals.late} / ${monthlyRegister.totals.absent} / ${monthlyRegister.totals.od} OD` : `${overall.totalPresent} / ${overall.totalLate} / ${overall.totalAbsent}`}</div>
           </div>
           <div className="attendance-print-kpi">
             <div className="k-label">Shortage (&lt;75%)</div>
-            <div className="k-val">{overall.shortageStudents}</div>
+            <div className="k-val">{printMode === 'monthly_register' ? monthlyRegister.rows.filter((row) => row.shortage).length : overall.shortageStudents}</div>
           </div>
         </div>
 
-        {printMode === 'bulk_individual_slips' ? (
+        {printMode === 'monthly_register' ? (
+          <div className="attendance-monthly-print">
+            <h3 className="attendance-print-section">{MONTH_LABELS[selectedMonth - 1]} {selectedYear} — Student Daily Attendance Register</h3>
+            <table className="attendance-print-table attendance-monthly-register-table">
+              <thead><tr>
+                <th style={{ width: '13mm' }}>Roll No</th><th style={{ width: '42mm' }}>Student Name</th><th style={{ width: '22mm' }}>Class</th>
+                {monthlyRegister.days.map((day) => <th key={'pm-month-' + day} style={{ width: '6mm', textAlign: 'center', padding: '2px 1px' }}>{day}</th>)}
+                <th style={{ width: '8mm' }}>Cls</th><th style={{ width: '7mm' }}>P</th><th style={{ width: '7mm' }}>L</th><th style={{ width: '7mm' }}>A</th><th style={{ width: '8mm' }}>OD</th><th style={{ width: '10mm' }}>%</th>
+              </tr></thead>
+              <tbody>
+                {monthlyRegister.rows.length === 0 ? (
+                  <tr><td colSpan={9 + monthlyRegister.days.length}>No attendance entries found for this month and the selected filters.</td></tr>
+                ) : monthlyRegister.rows.map((row) => (
+                  <tr key={'pmr-' + row.student_id}>
+                    <td>{row.roll_no}</td><td>{row.student_name}</td><td>{row.class_label}</td>
+                    {monthlyRegister.days.map((day) => <td key={'pmrc-' + row.student_id + '-' + day} style={{ textAlign: 'center', padding: '2px 1px', fontSize: '6pt' }}>{formatMonthlyDay(row.days[day])}</td>)}
+                    <td>{row.conducted}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.od}</td><td><strong>{row.pct}%</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+              {monthlyRegister.rows.length > 0 && (
+                <tfoot><tr>
+                  <td colSpan={3}>Monthly Total ({monthlyRegister.totals.studentCount} Students)</td>
+                  {monthlyRegister.days.map((day) => <td key={'pmrt-' + day} style={{ textAlign: 'center', padding: '2px 1px', fontSize: '6pt' }}>{formatMonthlyDay(monthlyRegister.dayTotals[day])}</td>)}
+                  <td>{monthlyRegister.totals.conducted}</td><td>{monthlyRegister.totals.present}</td><td>{monthlyRegister.totals.late}</td><td>{monthlyRegister.totals.absent}</td><td>{monthlyRegister.totals.od}</td><td>{monthlyRegister.totals.pct}%</td>
+                </tr></tfoot>
+              )}
+            </table>
+            <div style={{ fontSize: '7pt', marginTop: 5 }}>P = Present · L = Late · A = Absent · OD = On Duty · — = No attendance entry recorded. Multiple marks on one date are shown as counts, for example 2P 1A.</div>
+          </div>
+        ) : printMode === 'bulk_individual_slips' ? (
           <div>
             {bulkMatrix.rows.length === 0 ? (
               <p>No student attendance records match the selected filters.</p>
