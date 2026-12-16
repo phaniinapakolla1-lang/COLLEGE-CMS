@@ -204,7 +204,7 @@ export const AttendanceReportsPage: React.FC = () => {
           subject_type: ta.subjects?.subject_type || 'theory',
           student_id: rec.student_id,
           student_name: `${nameMap[rec.student_id] || 'Student'}${spMap[rec.student_id]?.academic_status === 'discontinued' ? ' (TC)' : ''}`,
-          roll_no: spMap[rec.student_id]?.permanent_htn || spMap[rec.student_id]?.roll_no || '—',
+          roll_no: spMap[rec.student_id]?.roll_no || spMap[rec.student_id]?.permanent_htn || '—',
           permanent_htn: spMap[rec.student_id]?.permanent_htn || '',
           status: rec.status === 'od' ? 'od' : rec.status === 'present' ? 'present' : rec.status === 'late' ? 'late' : 'absent',
         });
@@ -649,7 +649,7 @@ export const AttendanceReportsPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5 }}>
             <Filter size={15} /> Report Filters
           </div>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{filterSummary}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tab === 'monthly' ? monthlyFilterSummary : filterSummary}</span>
         </div>
         {tab !== 'monthly' && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
