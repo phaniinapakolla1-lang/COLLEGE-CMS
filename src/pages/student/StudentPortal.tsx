@@ -591,6 +591,7 @@ export const StudentAssignmentsPage: React.FC = () => {
   const [expandedSubmitted, setExpandedSubmitted] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [pendingSubmit, setPendingSubmit] = useState<StudentAssignmentItem | null>(null);
 
   const loadAssignments = async () => {
     if (demo) return;
@@ -660,16 +661,40 @@ export const StudentAssignmentsPage: React.FC = () => {
     loadAssignments();
   }, [demo, profile?.id, selectedClassSectionId]);
 
-  const handleSubmit = async (e: React.FormEvent, asg: StudentAssignmentItem) => {
+  const handleSubmit = (e: React.FormEvent, asg: StudentAssignmentItem) => {
     e.preventDefault();
     if (isReadOnlyArchive) {
       setToast({ type: 'error', text: 'Archived semester is Read-Only. Switch to your active semester to submit assignments.' });
       return;
     }
-    const rawUrl = driveUrls[asg.id] || '';
-    const parsed = parseGoogleDriveLink(rawUrl);
+    const parsed = parseGoogleDriveLink(driveUrls[asg.id] || '');
     if (!parsed.valid) return;
+    if (!demo && submittingId === asg.id) return;
+    if (!demo && !confirmedMap[asg.id]) {
+      setNotice('Please review the preview and check the confirmation box before submitting.');
+      return;
+    }
+    setPendingSubmit(asg);
+  };
 
+  const confirmAssignmentSubmit = async () => {
+    const asg = pendingSubmit;
+    if (!asg) return;
+
+    if (isReadOnlyArchive) {
+      setPendingSubmit(null);
+      setToast({ type: 'error', text: 'Archived semester is Read-Only. Switch to your active semester to submit assignments.' });
+      return;
+    }
+
+    const parsed = parseGoogleDriveLink(driveUrls[asg.id] || '');
+    if (!parsed.valid || (!demo && !confirmedMap[asg.id])) {
+      setPendingSubmit(null);
+      setToast({ type: 'error', text: 'Please check the Drive link and review confirmation before submitting.' });
+      return;
+    }
+
+    setPendingSubmit(null);
     if (demo) {
       setAssignments((prev) =>
         prev.map((item) =>
@@ -679,11 +704,6 @@ export const StudentAssignmentsPage: React.FC = () => {
         )
       );
       setPreviewId(asg.id);
-      return;
-    }
-
-    if (!confirmedMap[asg.id] || submittingId === asg.id) {
-      if (!confirmedMap[asg.id]) setNotice('Please review the preview and check the confirmation box before submitting.');
       return;
     }
 
@@ -704,13 +724,12 @@ export const StudentAssignmentsPage: React.FC = () => {
         timestamp: new Date().toLocaleString(),
         status: isLate ? 'Submitted (Late)' : 'Submitted (On Time)',
       });
-      setNotice(`Submitted v${verNo} for "${asg.title}" successfully!`);
-      setToast({ type: 'success', text: `Submission successful! "${asg.title}" (v${verNo}) saved.` });
+      setNotice(\`Submitted v\${verNo} for "\${asg.title}" successfully!\`);
       setConfirmedMap((prev) => ({ ...prev, [asg.id]: false }));
       await loadAssignments();
     } catch (err: any) {
-      setNotice(`Error submitting: ${err.message}`);
-      setToast({ type: 'error', text: `Submission failed: ${err.message}` });
+      setNotice(\`Error submitting: \${err.message}\`);
+      setToast({ type: 'error', text: \`Submission failed: \${err.message}\` });
     } finally {
       setSubmittingId(null);
     }
@@ -730,6 +749,34 @@ export const StudentAssignmentsPage: React.FC = () => {
       {receipt && (
         <div className="card" style={{ marginBottom: 16, borderColor: 'var(--success)' }}>
           <strong>Submission Receipt:</strong> {receipt.title} · <span className="badge badge-success">v{receipt.version}</span> · {receipt.status} · <span className="mono">{receipt.timestamp}</span>
+        </div>
+      )}
+      {pendingSubmit && (
+        <div className="erp-confirm-backdrop" role="presentation">
+          <section
+            className="erp-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assignment-submit-confirm-title"
+          >
+            <h2 id="assignment-submit-confirm-title" style={{ margin: '0 0 8px', fontSize: 18 }}>
+              {pendingSubmit.versions.length ? 'Confirm resubmission' : 'Confirm assignment submission'}
+            </h2>
+            <p style={{ margin: '0 0 8px', fontSize: 13.5 }}>
+              Submit <strong>{pendingSubmit.title}</strong> using the Google Drive link you reviewed?
+            </p>
+            <p style={{ margin: '0 0 18px', color: 'var(--text-muted)', fontSize: 12.5 }}>
+              {pendingSubmit.versions.length
+                ? 'This will create a new submission version. Previous versions remain in your history.'
+                : 'After submission, the work is locked. A resubmission may require faculty approval.'}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn" onClick={() => setPendingSubmit(null)}>Not yet</button>
+              <button type="button" className="btn btn-primary" onClick={() => void confirmAssignmentSubmit()}>
+                Yes, submit
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
