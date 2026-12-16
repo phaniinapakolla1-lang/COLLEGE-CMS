@@ -2,7 +2,7 @@
 Last checked: 17 December 2026 (Asia/Kolkata)
 Repository: https://github.com/phaniinapakolla1-lang/COLLEGE-CMS
 Default branch: main
-Current source HEAD at handover: 7a80c5121b8782ec6a64ea51161c35275c0ef312
+Application source baseline at handover: 7a80c5121b8782ec6a64ea51161c35275c0ef312 (the handover document was then added in docs-only commit a0279396d9ecc0d2308bef7a86775d3607b9b122)
 Package version: 5.8.58
 
 ## 1. Purpose of this file
@@ -305,4 +305,4 @@ GitHub commit statuses and workflow runs for the recent changes were empty. Clou
 
 ## 15. Start-here request for the next chat
 
-Read this handover and the uploaded current source ZIP. Verify the branch HEAD against 7a80c5121b8782ec6a64ea51161c35275c0ef312. Inspect the attendance/calendar changes and deployment mismatch. First run or guide local Node 22 setup, npm install, npm test and npm run build; do not deploy until the build and target are verified. Then continue the user's next requested College ERP improvement in the existing source.
+Read this handover and the uploaded current source ZIP. Verify that current main contains application source baseline 7a80c5121b8782ec6a64ea51161c35275c0ef312 and the docs-only handover commit a0279396d9ecc0d2308bef7a86775d3607b9b122. Inspect the attendance/calendar changes and deployment mismatch. First run or guide local Node 22 setup, npm install, npm test and npm run build; do not deploy until the build and target are verified. Then continue the user's next requested College ERP improvement in the existing source.
