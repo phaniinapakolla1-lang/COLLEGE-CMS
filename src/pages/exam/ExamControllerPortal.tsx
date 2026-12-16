@@ -776,7 +776,7 @@ export const ExamControllerPortal: React.FC = () => {
         </div>
       </div>
 
-      {!demo && <div className="no-print" style={{ marginBottom: 18 }}><PromotionGovernancePanel mode="exam_controller" /></div>}
+      {!demo && <div className="no-print" style={{ marginBottom: 18 }}><PromotionGovernancePanel mode={profile?.role === 'admin' ? 'admin' : 'exam_controller'} /></div>}
 
       <div className="kpi-grid no-print" style={{ marginBottom: 18 }}>
         <div className="kpi-card">
