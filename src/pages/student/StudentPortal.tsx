@@ -247,6 +247,7 @@ export const StudentDashboard: React.FC = () => {
   }, [selectedCalendarDate, selectedClassSectionId, profile?.department_id, demo]);
 
 
+
   return (
     <div className="erp-content">
       <div className="page-header">
