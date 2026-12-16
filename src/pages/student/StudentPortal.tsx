@@ -724,12 +724,12 @@ export const StudentAssignmentsPage: React.FC = () => {
         timestamp: new Date().toLocaleString(),
         status: isLate ? 'Submitted (Late)' : 'Submitted (On Time)',
       });
-      setNotice(\`Submitted v\${verNo} for "\${asg.title}" successfully!\`);
+      setNotice(`Submitted v${verNo} for "${asg.title}" successfully!`);
       setConfirmedMap((prev) => ({ ...prev, [asg.id]: false }));
       await loadAssignments();
     } catch (err: any) {
-      setNotice(\`Error submitting: \${err.message}\`);
-      setToast({ type: 'error', text: \`Submission failed: \${err.message}\` });
+      setNotice(`Error submitting: ${err.message}`);
+      setToast({ type: 'error', text: `Submission failed: ${err.message}` });
     } finally {
       setSubmittingId(null);
     }
