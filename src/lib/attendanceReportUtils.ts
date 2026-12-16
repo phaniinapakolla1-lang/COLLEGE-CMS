@@ -450,6 +450,7 @@ export interface MonthlyAttendanceRegisterRow {
   class_label: string;
   days: Record<number, MonthlyAttendanceDay>;
   conducted: number;
+  attendanceDays: number;
   present: number;
   late: number;
   absent: number;
@@ -527,6 +528,7 @@ export function buildMonthlyAttendanceRegister(
         class_label: `${fact.class_name}${fact.section_code ? ` (${fact.section_code})` : ''}`,
         days: {},
         conducted: 0,
+        attendanceDays: 0,
         present: 0,
         late: 0,
         absent: 0,
@@ -549,8 +551,9 @@ export function buildMonthlyAttendanceRegister(
   }
 
   const rows = Array.from(students.values()).map((row) => {
+    const attendanceDays = Object.values(row.days).filter((cell) => cell.present + cell.late + cell.od > 0).length;
     const pct = computeAttendancePct(row.present + row.od, row.late, row.conducted);
-    return { ...row, pct, shortage: row.conducted > 0 && pct < 75 };
+    return { ...row, attendanceDays, pct, shortage: row.conducted > 0 && pct < 75 };
   }).sort((a, b) =>
     a.roll_no.localeCompare(b.roll_no, undefined, { numeric: true }) ||
     a.student_name.localeCompare(b.student_name)
