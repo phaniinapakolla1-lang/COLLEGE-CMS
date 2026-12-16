@@ -140,6 +140,7 @@ export const AttendanceReportsPage: React.FC = () => {
             .from('attendance_sessions')
             .select('id, session_date, slot_number, status, teaching_assignments(id, class_section_id, subject_id, class_sections(name, section_code, college_codes(code, numeric_code), programs(departments(id, code, name))), subjects(code, name, subject_type))')
             .order('session_date', { ascending: false })
+            .order('id', { ascending: false })
             .range(from, to),
           1000,
           100
