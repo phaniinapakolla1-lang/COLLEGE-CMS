@@ -589,7 +589,7 @@ export const AttendanceReportsPage: React.FC = () => {
       <div className="page-header no-print">
         <div>
           <h1 className="page-title">Attendance Reports &amp; Bulk Print</h1>
-          <p className="page-sub">View and print bulk students at once with each student&apos;s separate subject-wise &amp; overall exact percentage, or export to Excel (.xlsx) and CSV.</p>
+          <p className="page-sub">View daily attendance or a month-wise student register with day-by-day marks, attendance days and percentages. Print A4 registers or export the current view to Excel and CSV.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn" onClick={loadData} disabled={loading}>
