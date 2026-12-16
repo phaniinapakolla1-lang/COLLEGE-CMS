@@ -163,89 +163,6 @@ export const StudentDashboard: React.FC = () => {
     });
   }, [demo, profile?.id, selectedClassSectionId, selectedSemesterId]);
 
-  const selectedDayRecords = useMemo(
-    () => selectedCalendarDate ? allRecords.filter((record) => record.date === selectedCalendarDate) : [],
-    [allRecords, selectedCalendarDate],
-  );
-  const calendarRecordsByDate = useMemo(() => {
-    const grouped: Record<string, typeof allRecords> = {};
-    allRecords.forEach((record) => {
-      (grouped[record.date] ||= []).push(record);
-    });
-    return grouped;
-  }, [allRecords]);
-
-  useEffect(() => {
-    if (!selectedCalendarDate) return;
-    let cancelled = false;
-
-    const loadSelectedDay = async () => {
-      setDayLoading(true);
-      setDayError('');
-      if (demo) {
-        setDaySchedule(
-          selectedCalendarDate === localISODate()
-            ? [{ id: 'demo-schedule-1', start_time: '09:30', end_time: '10:20', room: 'Room 302', subject: 'Database Management Systems', faculty: 'Dr. Ananya Rao' }]
-            : [],
-        );
-        setDayEvents([]);
-        setDayLoading(false);
-        return;
-      }
-
-      const dayDate = new Date(`${selectedCalendarDate}T12:00:00`);
-      const dayOfWeek = dayDate.getDay() === 0 ? 7 : dayDate.getDay();
-      const dayStart = new Date(`${selectedCalendarDate}T00:00:00`).toISOString();
-      const dayEnd = new Date(`${selectedCalendarDate}T23:59:59.999`).toISOString();
-
-      try {
-        const schedulePromise = selectedClassSectionId
-          ? supabase
-              .from('weekly_schedule_slots')
-              .select('id, start_time, end_time, room, teaching_assignments!inner(class_section_id, subjects(code, name), profiles:faculty_id(full_name))')
-              .eq('day_of_week', dayOfWeek)
-              .eq('teaching_assignments.class_section_id', selectedClassSectionId)
-              .order('start_time', { ascending: true })
-          : Promise.resolve({ data: [], error: null } as any);
-
-        const eventsPromise = supabase
-          .from('calendar_events')
-          .select('id, title, description, event_type, start_at, end_at, class_section_id, department_id')
-          .lte('start_at', dayEnd)
-          .gte('end_at', dayStart)
-          .order('start_at', { ascending: true })
-          .limit(100);
-
-        const [scheduleResult, eventsResult] = await Promise.all([schedulePromise, eventsPromise]);
-        if (cancelled) return;
-        if (scheduleResult.error) throw scheduleResult.error;
-        if (eventsResult.error) throw eventsResult.error;
-
-        setDaySchedule((scheduleResult.data || []).map((slot: any) => ({
-          id: slot.id,
-          start_time: String(slot.start_time || '').slice(0, 5),
-          end_time: slot.end_time ? String(slot.end_time).slice(0, 5) : '',
-          room: slot.room || 'TBA',
-          subject: slot.teaching_assignments?.subjects?.name || 'Class',
-          faculty: slot.teaching_assignments?.profiles?.full_name || 'Faculty',
-        })));
-
-        const visibleEvents = (eventsResult.data || []).filter((event: any) =>
-          (!event.class_section_id || event.class_section_id === selectedClassSectionId) &&
-          (!event.department_id || event.department_id === profile?.department_id),
-        );
-        setDayEvents(visibleEvents as any);
-      } catch (error: any) {
-        if (!cancelled) setDayError(error?.message || 'Could not load this date’s schedule and notices.');
-      } finally {
-        if (!cancelled) setDayLoading(false);
-      }
-    };
-
-    void loadSelectedDay();
-    return () => { cancelled = true; };
-  }, [selectedCalendarDate, selectedClassSectionId, profile?.department_id, demo]);
-
 
 
   return (
@@ -413,6 +330,89 @@ export const StudentAttendancePage: React.FC = () => {
       }
     });
   }, [demo, profile?.id, selectedClassSectionId, selectedSemesterId]);
+
+  const selectedDayRecords = useMemo(
+    () => selectedCalendarDate ? allRecords.filter((record) => record.date === selectedCalendarDate) : [],
+    [allRecords, selectedCalendarDate],
+  );
+  const calendarRecordsByDate = useMemo(() => {
+    const grouped: Record<string, typeof allRecords> = {};
+    allRecords.forEach((record) => {
+      (grouped[record.date] ||= []).push(record);
+    });
+    return grouped;
+  }, [allRecords]);
+
+  useEffect(() => {
+    if (!selectedCalendarDate) return;
+    let cancelled = false;
+
+    const loadSelectedDay = async () => {
+      setDayLoading(true);
+      setDayError('');
+      if (demo) {
+        setDaySchedule(
+          selectedCalendarDate === localISODate()
+            ? [{ id: 'demo-schedule-1', start_time: '09:30', end_time: '10:20', room: 'Room 302', subject: 'Database Management Systems', faculty: 'Dr. Ananya Rao' }]
+            : [],
+        );
+        setDayEvents([]);
+        setDayLoading(false);
+        return;
+      }
+
+      const dayDate = new Date(`${selectedCalendarDate}T12:00:00`);
+      const dayOfWeek = dayDate.getDay() === 0 ? 7 : dayDate.getDay();
+      const dayStart = new Date(`${selectedCalendarDate}T00:00:00`).toISOString();
+      const dayEnd = new Date(`${selectedCalendarDate}T23:59:59.999`).toISOString();
+
+      try {
+        const schedulePromise = selectedClassSectionId
+          ? supabase
+              .from('weekly_schedule_slots')
+              .select('id, start_time, end_time, room, teaching_assignments!inner(class_section_id, subjects(code, name), profiles:faculty_id(full_name))')
+              .eq('day_of_week', dayOfWeek)
+              .eq('teaching_assignments.class_section_id', selectedClassSectionId)
+              .order('start_time', { ascending: true })
+          : Promise.resolve({ data: [], error: null } as any);
+
+        const eventsPromise = supabase
+          .from('calendar_events')
+          .select('id, title, description, event_type, start_at, end_at, class_section_id, department_id')
+          .lte('start_at', dayEnd)
+          .gte('end_at', dayStart)
+          .order('start_at', { ascending: true })
+          .limit(100);
+
+        const [scheduleResult, eventsResult] = await Promise.all([schedulePromise, eventsPromise]);
+        if (cancelled) return;
+        if (scheduleResult.error) throw scheduleResult.error;
+        if (eventsResult.error) throw eventsResult.error;
+
+        setDaySchedule((scheduleResult.data || []).map((slot: any) => ({
+          id: slot.id,
+          start_time: String(slot.start_time || '').slice(0, 5),
+          end_time: slot.end_time ? String(slot.end_time).slice(0, 5) : '',
+          room: slot.room || 'TBA',
+          subject: slot.teaching_assignments?.subjects?.name || 'Class',
+          faculty: slot.teaching_assignments?.profiles?.full_name || 'Faculty',
+        })));
+
+        const visibleEvents = (eventsResult.data || []).filter((event: any) =>
+          (!event.class_section_id || event.class_section_id === selectedClassSectionId) &&
+          (!event.department_id || event.department_id === profile?.department_id),
+        );
+        setDayEvents(visibleEvents as any);
+      } catch (error: any) {
+        if (!cancelled) setDayError(error?.message || 'Could not load this date’s schedule and notices.');
+      } finally {
+        if (!cancelled) setDayLoading(false);
+      }
+    };
+
+    void loadSelectedDay();
+    return () => { cancelled = true; };
+  }, [selectedCalendarDate, selectedClassSectionId, profile?.department_id, demo]);
 
   const absentDays = allRecords.filter((r) => r.status === 'absent' || r.status === 'late');
   const totalConducted = rows.reduce((s, r) => s + r.conducted, 0);
