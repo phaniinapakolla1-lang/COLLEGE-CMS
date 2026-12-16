@@ -98,7 +98,7 @@ export const AdminReportsPage: React.FC = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">Problem Reports &amp; Support Inbox</h1>
-          <p className="page-sub">Issues reported directly by Students, Faculty, and HODs across the portal.</p>
+          <p className="page-sub">Manual reports and automatically captured technical errors from approved users.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(['all', 'open', 'in_progress', 'resolved'] as const).map((st) => (
