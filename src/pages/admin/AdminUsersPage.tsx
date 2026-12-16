@@ -653,21 +653,47 @@ export const AdminUsersPage: React.FC = () => {
     setAddBusy(true);
     try {
       let newUserId = pendingAdminFinalizeUserId;
+      const normalizedEmail = newEmail.trim().toLowerCase();
       if (newUserId) {
-        if (pendingAdminFinalizeEmail.toLowerCase() !== newEmail.trim().toLowerCase()) {
+        if (pendingAdminFinalizeEmail.toLowerCase() !== normalizedEmail) {
           throw new Error(`Auth account ${pendingAdminFinalizeEmail} is awaiting database finalization. Retry that same email first.`);
         }
+        const { data: pendingIsValid, error: pendingCheckErr } = await supabase.rpc('admin_validate_new_auth_user_v1', {
+          p_user_id: newUserId,
+          p_email: normalizedEmail,
+        });
+        if (pendingCheckErr) throw pendingCheckErr;
+        if (pendingIsValid !== true) {
+          setPendingAdminFinalizeUserId('');
+          setPendingAdminFinalizeEmail('');
+          throw new Error('This pending Auth account is not a newly created, unfinalized account. It was not changed. Use a new, unused email for a new student account.');
+        }
       } else {
+        const { data: emailAvailable, error: emailCheckErr } = await supabase.rpc('admin_check_auth_email_available_v1', {
+          p_email: normalizedEmail,
+        });
+        if (emailCheckErr) throw emailCheckErr;
+        if (emailAvailable !== true) {
+          throw new Error('This email already belongs to a Supabase Auth account. Use a different unused email, or resolve the existing account through the appropriate account-management workflow.');
+        }
         const { data: signUpData, error: signUpErr } = await supabaseSignUpOnly.auth.signUp({
-          email: newEmail.trim().toLowerCase(),
+          email: normalizedEmail,
           password: newPassword,
           options: { data: { full_name: newName.trim() } },
         });
         if (signUpErr) throw signUpErr;
         newUserId = signUpData.user?.id || '';
-        if (!newUserId) throw new Error('Could not create user account. Check if the email already exists.');
+        if (!newUserId) throw new Error('Could not create user account. Check the email and try again.');
+        const { data: newAuthIsValid, error: newAuthCheckErr } = await supabase.rpc('admin_validate_new_auth_user_v1', {
+          p_user_id: newUserId,
+          p_email: normalizedEmail,
+        });
+        if (newAuthCheckErr) throw newAuthCheckErr;
+        if (newAuthIsValid !== true) {
+          throw new Error('Supabase did not create a new Auth account for this email. The existing account was not modified. Use a different unused email.');
+        }
         setPendingAdminFinalizeUserId(newUserId);
-        setPendingAdminFinalizeEmail(newEmail.trim().toLowerCase());
+        setPendingAdminFinalizeEmail(normalizedEmail);
       }
 
       if (newRole === 'student') {
@@ -1192,14 +1218,34 @@ export const AdminUsersPage: React.FC = () => {
                   setBulkBusy(true);
                   let ok = 0;
                   let fail = 0;
+                  const failedDetails: string[] = [];
                   for (const r of bulkPreview.filter((x) => !x.error)) {
                     try {
+                      const { data: emailAvailable, error: emailCheckErr } = await supabase.rpc('admin_check_auth_email_available_v1', { p_email: r.email });
+                      if (emailCheckErr || emailAvailable !== true) {
+                        fail++;
+                        failedDetails.push(`${r.email}: ${emailCheckErr?.message || 'Email already belongs to an Auth account.'}`);
+                        continue;
+                      }
                       const { data: su, error: suErr } = await supabaseSignUpOnly.auth.signUp({
                         email: r.email,
                         password: r.password,
                         options: { data: { full_name: r.full_name } },
                       });
-                      if (suErr || !su.user?.id) { fail++; continue; }
+                      if (suErr || !su.user?.id) {
+                        fail++;
+                        failedDetails.push(`${r.email}: ${suErr?.message || 'Auth signup did not return a new user.'}`);
+                        continue;
+                      }
+                      const { data: newAuthIsValid, error: newAuthCheckErr } = await supabase.rpc('admin_validate_new_auth_user_v1', {
+                        p_user_id: su.user.id,
+                        p_email: r.email,
+                      });
+                      if (newAuthCheckErr || newAuthIsValid !== true) {
+                        fail++;
+                        failedDetails.push(`${r.email}: ${newAuthCheckErr?.message || 'Signup did not create a new Auth account.'}`);
+                        continue;
+                      }
                       const bulkProg = programs.find((p) => p.id === bulkProgramId);
                       const { error: placementErr } = await supabase.rpc('admin_finalize_student_v1', {
                         p_user_id: su.user.id,p_full_name: r.full_name,p_mobile: r.mobile || null,
@@ -1210,12 +1256,20 @@ export const AdminUsersPage: React.FC = () => {
                         p_specialization_ids: [],p_admission_year: chosenBatch.start_year,
                         p_admission_type: 'direct',p_icet_hall_ticket_number: null,p_icet_rank: null,
                       });
-                      if (placementErr) { fail++; continue; }
+                      if (placementErr) {
+                        fail++;
+                        failedDetails.push(`${r.email}: ${placementErr.message}`);
+                        continue;
+                      }
                       ok++;
-                    } catch { fail++; }
+                    } catch (error: any) {
+                      fail++;
+                      failedDetails.push(`${r.email}: ${error?.message || 'Unexpected error.'}`);
+                    }
                   }
                   setBulkBusy(false);
-                  setCsvNotice(`Bulk import complete: ${ok} student(s) imported, ${fail} failed.`);
+                  const failureSummary = failedDetails.length ? ` First failures: ${failedDetails.slice(0, 3).join(' | ')}` : '';
+                  setCsvNotice(`Bulk import complete: ${ok} student(s) imported, ${fail} failed.${failureSummary}`);
                   setShowBulkModal(false);
                   setBulkCsvText('');
                   setBulkPreview([]);
