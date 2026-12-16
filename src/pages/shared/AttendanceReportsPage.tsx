@@ -20,7 +20,7 @@ import {
 import { ToastMessage, ToastPopup } from '../../components/ToastPopup';
 
 type ReportTab = 'bulk_matrix' | 'student' | 'class' | 'subject' | 'date' | 'monthly';
-type PrintMode = 'complete_register' | 'bulk_individual_slips' | 'monthly_register';
+type PrintMode = 'complete_register' | 'bulk_individual_slips' | 'monthly_register' | 'daily_register';
 
 const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -607,6 +607,11 @@ export const AttendanceReportsPage: React.FC = () => {
           <button type="button" className="btn btn-primary" onClick={() => triggerPrint('bulk_individual_slips')}>
             <Printer size={14} /> Print Bulk Student Slips ({bulkMatrix.rows.length})
           </button>
+          {(tab === 'date' || tab === 'student') && (
+            <button type="button" className="btn btn-primary" onClick={() => triggerPrint('daily_register')} disabled={filteredFacts.length === 0}>
+              <Printer size={14} /> Print Daily / Date-Range Register
+            </button>
+          )}
           {tab === 'monthly' && (
             <button type="button" className="btn btn-primary" onClick={() => triggerPrint('monthly_register')} disabled={monthlyRegister.rows.length === 0}>
               <Printer size={14} /> Print Monthly Register (A4 Landscape)
@@ -1102,7 +1107,7 @@ export const AttendanceReportsPage: React.FC = () => {
       <div className={printMode === "monthly_register" ? "print-only attendance-print-sheet attendance-monthly-print-sheet" : "print-only attendance-print-sheet"}>
         <div className="attendance-print-header">
           <h2 style={{ margin: 0, fontSize: '14pt' }}>
-            {collegeName} — {printMode === 'monthly_register' ? 'Monthly Attendance Register' : printMode === 'bulk_individual_slips' ? 'Bulk Individual Student Attendance Slips' : 'Complete Bulk Attendance Report'}
+            {collegeName} — {printMode === 'monthly_register' ? 'Monthly Attendance Register' : printMode === 'daily_register' ? 'Daily / Date-Range Attendance Register' : printMode === 'bulk_individual_slips' ? 'Bulk Individual Student Attendance Slips' : 'Complete Bulk Attendance Report'}
           </h2>
           <div style={{ fontSize: '9pt', marginTop: 4 }}>{printMode === 'monthly_register' ? monthlyFilterSummary : filterSummary} · Printed on {new Date().toLocaleString()}</div>
         </div>
@@ -1159,6 +1164,40 @@ export const AttendanceReportsPage: React.FC = () => {
               )}
             </table>
             <div style={{ fontSize: '7pt', marginTop: 5 }}>P = Present · L = Late · A = Absent · OD = On Duty · — = No attendance entry recorded. Multiple marks on one date are shown as counts, for example 2P 1A.</div>
+          </div>
+        ) : printMode === 'daily_register' ? (
+          <div>
+            <h3 className="attendance-print-section">1. Student-Wise Attendance Register</h3>
+            <table className="attendance-print-table">
+              <thead><tr><th style={{ width: '13%' }}>Roll No</th><th style={{ width: '13%' }}>HTN</th><th style={{ width: '28%' }}>Student Name</th><th style={{ width: '20%' }}>Class / Section</th><th>Sessions</th><th>P</th><th>L</th><th>A</th><th>%</th></tr></thead>
+              <tbody>
+                {studentRows.length === 0 ? (
+                  <tr><td colSpan={9}>No student attendance entries found for the selected date range.</td></tr>
+                ) : studentRows.map((row) => (
+                  <tr key={'daily-print-student-' + row.student_id}>
+                    <td>{row.roll_no}</td><td>{row.permanent_htn || '—'}</td><td>{row.student_name}</td><td>{row.class_label}</td>
+                    <td>{row.conducted}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td><strong>{row.pct}%</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+              {studentRows.length > 0 && <tfoot><tr>
+                <td colSpan={4}>Total ({overall.uniqueStudents} Students)</td><td>{overall.totalMarks}</td><td>{overall.totalPresent}</td><td>{overall.totalLate}</td><td>{overall.totalAbsent}</td><td>{overall.overallPct}%</td>
+              </tr></tfoot>}
+            </table>
+            <h3 className="attendance-print-section">2. Session-Wise Daily Summary</h3>
+            <table className="attendance-print-table">
+              <thead><tr><th>Date</th><th>Slot</th><th>Class / Section</th><th>Subject</th><th>Present</th><th>Late</th><th>Absent</th><th>Marked</th><th>%</th></tr></thead>
+              <tbody>
+                {dateRows.length === 0 ? (
+                  <tr><td colSpan={9}>No attendance sessions found for the selected date range.</td></tr>
+                ) : dateRows.map((row) => (
+                  <tr key={'daily-print-session-' + row.session_id}>
+                    <td>{row.session_date}</td><td>Slot {row.slot_no}</td><td>{row.class_label}</td><td>{row.subject_label}</td>
+                    <td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.total_marked}</td><td>{row.pct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : printMode === 'bulk_individual_slips' ? (
           <div>
