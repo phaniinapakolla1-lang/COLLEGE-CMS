@@ -48,15 +48,7 @@ const fetchWithTimeout: typeof fetch = async (input, init = {}) => {
   const meta = classifyRestRequest(urlStr, method);
   try {
     const res = await fetch(input, { ...init, signal: controller.signal });
-    if (res.ok) {
-      if (meta.trackSuccess) {
-        emitQueryStatus({
-          status: 'success',
-          message: 'Your action has been saved. Your data has been saved.',
-          target: meta.target,
-        });
-      }
-    } else if (meta.trackError) {
+    if (!res.ok && meta.trackError) {
       let errDetail = `HTTP ${res.status}`;
       try {
         const body = await res.clone().json();
@@ -66,7 +58,7 @@ const fetchWithTimeout: typeof fetch = async (input, init = {}) => {
       } catch { /* ignore parse errors */ }
       emitQueryStatus({
         status: 'error',
-        message: 'Your query has failed. Report to Admin.',
+        message: 'Could not complete the request.',
         detail: errDetail,
         target: meta.target,
       });
@@ -78,7 +70,7 @@ const fetchWithTimeout: typeof fetch = async (input, init = {}) => {
       if (meta.trackError) {
         emitQueryStatus({
           status: 'error',
-          message: 'Your query has failed. Report to Admin.',
+          message: 'Could not complete the request.',
           detail: msg,
           target: meta.target,
         });
@@ -88,7 +80,7 @@ const fetchWithTimeout: typeof fetch = async (input, init = {}) => {
     if (meta.trackError && !callerSignal?.aborted) {
       emitQueryStatus({
         status: 'error',
-        message: 'Your query has failed. Report to Admin.',
+        message: 'Could not complete the request.',
         detail: error?.message || 'Network or database error',
         target: meta.target,
       });
