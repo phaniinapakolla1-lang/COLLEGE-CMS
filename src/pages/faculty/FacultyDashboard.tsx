@@ -233,6 +233,7 @@ export const FacultyAttendancePage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | AttStatus>('all');
   const [attendancePaused, setAttendancePaused] = useState(false);
   const [attendancePauseReason, setAttendancePauseReason] = useState('');
   useEffect(() => {
@@ -325,7 +326,17 @@ export const FacultyAttendancePage: React.FC = () => {
     return () => { cancelled = true; };
   }, [demo, selectedClass, taSectionMap, sessionDate, selectedPeriod]);
 
-  const filtered = roster.filter((s) => (s.name || '').toLowerCase().includes(query.toLowerCase()) || s.roll.includes(query));
+  const filtered = roster.filter((student) => {
+    const matchesText = (student.name || '').toLowerCase().includes(query.trim().toLowerCase()) || student.roll.toLowerCase().includes(query.trim().toLowerCase());
+    const matchesStatus = statusFilter === 'all' || student.status === statusFilter;
+    return matchesText && matchesStatus;
+  });
+  const markFilteredStatus = (status: Exclude<AttStatus, 'od'>) => {
+    const visibleIds = new Set(filtered.map((student) => student.id));
+    setRoster((current) => current.map((student) =>
+      visibleIds.has(student.id) && student.status !== 'od' ? { ...student, status } : student
+    ));
+  };
   const presentCount = roster.filter((s) => s.status === 'present').length;
   const odCount = roster.filter((s) => s.status === 'od').length;
   const absentCount = roster.filter((s) => s.status === 'absent').length;
@@ -388,8 +399,7 @@ export const FacultyAttendancePage: React.FC = () => {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn" onClick={() => exportToCsv(`attendance-${sessionDate}.csv`, ['Roll', 'Name', 'Status'], roster.map((r) => [r.roll, r.name, r.status]))}><Download size={15} /> Export CSV</button>
-          <button className="btn" onClick={markAllPresent}>Mark All Present</button>
-          <button className="btn btn-primary" onClick={saveSession} disabled={attendancePaused || saving}>{attendancePaused ? 'Attendance Stopped by Admin' : saving ? 'Saving...' : 'Save Attendance Session'}</button>
+          <button className="btn btn-primary" onClick={saveSession} disabled={attendancePaused || saving || roster.length === 0}>{attendancePaused ? 'Attendance Stopped by Admin' : saving ? 'Saving...' : 'Save Attendance'}</button>
         </div>
       </div>
 
@@ -429,18 +439,34 @@ export const FacultyAttendancePage: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="faculty-attendance-summary" aria-live="polite">
         <span className="badge badge-success">Present: {presentCount}</span>
-        {odCount > 0 && <span className="badge badge-primary">On-Duty (OD): {odCount}</span>}
+        {odCount > 0 && <span className="badge badge-primary">OD: {odCount}</span>}
         <span className="badge badge-danger">Absent: {absentCount}</span>
         <span className="badge badge-warn">Late: {lateCount}</span>
-        {savedMsg && <span className="badge badge-primary">{savedMsg}</span>}
+        <span className="badge">Showing {filtered.length} of {roster.length}</span>
+        {savedMsg && <span className="badge badge-success">{savedMsg}</span>}
       </div>
 
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Search size={16} color="var(--text-muted)" />
-          <input style={{ maxWidth: 340 }} placeholder="Search student by name..." value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="card faculty-attendance-roster-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="faculty-attendance-roster-toolbar">
+          <div className="faculty-attendance-search">
+            <Search size={16} color="var(--text-muted)" />
+            <input aria-label="Search students" placeholder="Search name or roll number…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <select aria-label="Filter attendance by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
+            <option value="all">All statuses</option>
+            <option value="present">Present</option>
+            <option value="absent">Absent</option>
+            <option value="late">Late</option>
+            <option value="od">On Duty</option>
+          </select>
+          <div className="faculty-attendance-bulk-actions">
+            <span>Set visible:</span>
+            <button type="button" className="btn" onClick={() => markFilteredStatus('present')} disabled={!filtered.some((student) => student.status !== 'od')}>Present</button>
+            <button type="button" className="btn" onClick={() => markFilteredStatus('absent')} disabled={!filtered.some((student) => student.status !== 'od')}>Absent</button>
+            <button type="button" className="btn" onClick={() => markFilteredStatus('late')} disabled={!filtered.some((student) => student.status !== 'od')}>Late</button>
+          </div>
         </div>
         <div className="erp-table-wrap"><table className="erp-table">
           <thead><tr><th>#</th><th>Student Name</th><th>Mark Status</th></tr></thead>
@@ -453,15 +479,20 @@ export const FacultyAttendancePage: React.FC = () => {
                   <td className="mono">{s.roll}</td>
                   <td style={{ fontWeight: 600 }}><Link to={`/students/${s.id}`} style={{ color: 'var(--primary)', textDecoration: 'none' }}>{s.name}</Link></td>
                   <td>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {s.status === 'od' ? (
-                        <span className="badge badge-primary" style={{ padding: '6px 12px' }}>OD (Approved)</span>
-                      ) : (['present', 'absent', 'late'] as const).map((st) => (
-                        <button key={st} className={`btn ${s.status === st ? 'btn-primary' : ''}`} style={{ padding: '5px 13px' }} onClick={() => setStatus(s.id, st)}>
-                          {st.charAt(0).toUpperCase() + st.slice(1)}
-                        </button>
-                      ))}
-                    </div>
+                    {s.status === 'od' ? (
+                      <span className="badge badge-primary" style={{ padding: '6px 12px' }}>OD (Approved)</span>
+                    ) : (
+                      <select
+                        aria-label={`Attendance status for ${s.name}`}
+                        value={s.status}
+                        onChange={(e) => setStatus(s.id, e.target.value as AttStatus)}
+                        className="faculty-attendance-status-select"
+                      >
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                        <option value="late">Late</option>
+                      </select>
+                    )}
                   </td>
                 </tr>
               ))
