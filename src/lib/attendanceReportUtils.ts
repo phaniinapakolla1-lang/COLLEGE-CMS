@@ -434,6 +434,146 @@ export function aggregateByDate(facts: RawAttendanceFact[]): DateAttendanceRepor
     .sort((a, b) => b.session_date.localeCompare(a.session_date) || a.slot_no - b.slot_no);
 }
 
+export interface MonthlyAttendanceDay {
+  conducted: number;
+  present: number;
+  late: number;
+  absent: number;
+  od: number;
+}
+
+export interface MonthlyAttendanceRegisterRow {
+  student_id: string;
+  roll_no: string;
+  permanent_htn: string;
+  student_name: string;
+  class_label: string;
+  days: Record<number, MonthlyAttendanceDay>;
+  conducted: number;
+  present: number;
+  late: number;
+  absent: number;
+  od: number;
+  pct: number;
+  shortage: boolean;
+}
+
+export interface MonthlyAttendanceRegisterResult {
+  days: number[];
+  dayTotals: Record<number, MonthlyAttendanceDay>;
+  rows: MonthlyAttendanceRegisterRow[];
+  totals: {
+    studentCount: number;
+    uniqueSessions: number;
+    conducted: number;
+    present: number;
+    late: number;
+    absent: number;
+    od: number;
+    pct: number;
+  };
+}
+
+/**
+ * Creates a calendar-style register for one month. Each cell contains all
+ * attendance marks recorded for that student on that date, so multiple
+ * sessions in a day are retained instead of being collapsed into one mark.
+ * Missing cells remain blank; they are not silently converted into absences.
+ */
+export function buildMonthlyAttendanceRegister(
+  facts: RawAttendanceFact[],
+  year: number,
+  month: number
+): MonthlyAttendanceRegisterResult {
+  const safeMonth = Math.min(12, Math.max(1, month));
+  const daysInMonth = new Date(year, safeMonth, 0).getDate();
+  const days = Array.from({ length: daysInMonth }, (_, index) => index + 1);
+  const students = new Map<string, MonthlyAttendanceRegisterRow>();
+  const dayTotals: Record<number, MonthlyAttendanceDay> = {};
+  const sessions = new Set<string>();
+
+  const emptyDay = (): MonthlyAttendanceDay => ({
+    conducted: 0,
+    present: 0,
+    late: 0,
+    absent: 0,
+    od: 0,
+  });
+
+  for (const day of days) dayTotals[day] = emptyDay();
+
+  const addMark = (target: MonthlyAttendanceDay, status: RawAttendanceFact['status']) => {
+    target.conducted += 1;
+    if (status === 'present') target.present += 1;
+    else if (status === 'late') target.late += 1;
+    else if (status === 'od') target.od += 1;
+    else target.absent += 1;
+  };
+
+  for (const fact of facts) {
+    if (fact.is_cancelled) continue;
+    const date = new Date(`${fact.session_date}T00:00:00`);
+    if (date.getFullYear() !== year || date.getMonth() + 1 !== safeMonth) continue;
+
+    const day = date.getDate();
+    sessions.add(fact.session_id);
+    let row = students.get(fact.student_id);
+    if (!row) {
+      row = {
+        student_id: fact.student_id,
+        roll_no: fact.roll_no || '—',
+        permanent_htn: fact.permanent_htn || '',
+        student_name: fact.student_name,
+        class_label: `${fact.class_name}${fact.section_code ? ` (${fact.section_code})` : ''}`,
+        days: {},
+        conducted: 0,
+        present: 0,
+        late: 0,
+        absent: 0,
+        od: 0,
+        pct: 0,
+        shortage: false,
+      };
+      students.set(fact.student_id, row);
+    }
+
+    const cell = row.days[day] || emptyDay();
+    addMark(cell, fact.status);
+    row.days[day] = cell;
+    addMark(dayTotals[day], fact.status);
+    row.conducted += 1;
+    if (fact.status === 'present') row.present += 1;
+    else if (fact.status === 'late') row.late += 1;
+    else if (fact.status === 'od') row.od += 1;
+    else row.absent += 1;
+  }
+
+  const rows = Array.from(students.values()).map((row) => {
+    const pct = computeAttendancePct(row.present + row.od, row.late, row.conducted);
+    return { ...row, pct, shortage: row.conducted > 0 && pct < 75 };
+  }).sort((a, b) =>
+    a.roll_no.localeCompare(b.roll_no, undefined, { numeric: true }) ||
+    a.student_name.localeCompare(b.student_name)
+  );
+
+  const totals = rows.reduce(
+    (sum, row) => ({
+      studentCount: sum.studentCount + 1,
+      uniqueSessions: sum.uniqueSessions,
+      conducted: sum.conducted + row.conducted,
+      present: sum.present + row.present,
+      late: sum.late + row.late,
+      absent: sum.absent + row.absent,
+      od: sum.od + row.od,
+      pct: 0,
+    }),
+    { studentCount: 0, uniqueSessions: sessions.size, conducted: 0, present: 0, late: 0, absent: 0, od: 0, pct: 0 }
+  );
+  totals.pct = computeAttendancePct(totals.present + totals.od, totals.late, totals.conducted);
+
+  return { days, dayTotals, rows, totals };
+}
+
 export async function exportAttendanceWorkbookXlsx(params: {
   fileName: string;
   collegeName: string;
