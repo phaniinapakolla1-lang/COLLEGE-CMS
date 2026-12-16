@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Flag, X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 
 export interface QueryStatusEventDetail {
   status: 'success' | 'error';
@@ -20,9 +20,10 @@ export const GlobalQueryStatusPopup: React.FC = () => {
   const [item, setItem] = useState<(QueryStatusEventDetail & { id: number }) | null>(null);
 
   useEffect(() => {
-    const onStatus = (e: Event) => {
-      const detail = (e as CustomEvent<QueryStatusEventDetail>).detail;
-      if (!detail?.message) return;
+    const onStatus = (event: Event) => {
+      const detail = (event as CustomEvent<QueryStatusEventDetail>).detail;
+      // Successful writes are shown by their page; only actionable failures use this notice.
+      if (detail?.status !== 'error' || !detail.message) return;
       setItem({ ...detail, id: Date.now() + Math.random() });
     };
     window.addEventListener(QUERY_STATUS_EVENT, onStatus);
@@ -31,14 +32,11 @@ export const GlobalQueryStatusPopup: React.FC = () => {
 
   useEffect(() => {
     if (!item) return;
-    const ms = item.status === 'success' ? 4500 : 9000;
-    const timer = window.setTimeout(() => setItem(null), ms);
+    const timer = window.setTimeout(() => setItem(null), 7000);
     return () => window.clearTimeout(timer);
   }, [item]);
 
   if (!item) return null;
-
-  const isSuccess = item.status === 'success';
 
   return (
     <div
@@ -47,91 +45,55 @@ export const GlobalQueryStatusPopup: React.FC = () => {
       className="global-query-status-popup"
       style={{
         position: 'fixed',
-        top: 18,
-        right: 20,
+        right: 18,
+        bottom: 88,
         zIndex: 10050,
-        maxWidth: 420,
-        minWidth: 280,
-        padding: '13px 16px',
-        borderRadius: 12,
+        width: 'min(390px, calc(100vw - 36px))',
+        padding: '11px 13px',
+        borderRadius: 11,
         display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        background: isSuccess
-          ? 'linear-gradient(135deg, #15803d 0%, #16a34a 100%)'
-          : 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)',
-        color: '#ffffff',
-        boxShadow: '0 16px 36px rgba(15, 23, 42, 0.34)',
-        border: isSuccess ? '1px solid rgba(187, 247, 208, 0.35)' : '1px solid rgba(254, 202, 202, 0.4)',
-        fontSize: 13.5,
+        alignItems: 'flex-start',
+        gap: 9,
+        background: 'var(--surface)',
+        color: 'var(--text)',
+        boxShadow: 'var(--shadow-md)',
+        border: '1px solid var(--danger)',
+        fontSize: 13,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-        {isSuccess ? (
-          <CheckCircle2 size={19} style={{ flexShrink: 0, marginTop: 1 }} />
-        ) : (
-          <AlertCircle size={19} style={{ flexShrink: 0, marginTop: 1 }} />
+      <AlertCircle size={18} color="var(--danger)" style={{ flexShrink: 0, marginTop: 1 }} />
+      <div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
+        <div style={{ fontWeight: 700 }}>{item.message}</div>
+        {item.target && (
+          <div style={{ color: 'var(--text-muted)', fontSize: 11.5, marginTop: 2 }}>
+            Area: {item.target}
+          </div>
         )}
-        <div style={{ flex: 1, lineHeight: 1.4 }}>
-          <div style={{ fontWeight: 700 }}>{item.message}</div>
-          {!isSuccess && item.detail && (
-            <div style={{ fontSize: 12, opacity: 0.92, marginTop: 3, wordBreak: 'break-word' }}>
-              {item.detail}
-            </div>
-          )}
+        {item.detail && (
+          <div style={{ color: 'var(--text-muted)', fontSize: 11.5, marginTop: 3, overflowWrap: 'anywhere' }}>
+            {item.detail.slice(0, 260)}
+          </div>
+        )}
+        <div style={{ color: 'var(--text-muted)', fontSize: 10.5, marginTop: 4 }}>
+          This technical error is captured for support automatically.
         </div>
-        <button
-          type="button"
-          onClick={() => setItem(null)}
-          aria-label="Close query status popup"
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#ffffff',
-            cursor: 'pointer',
-            padding: 2,
-            display: 'inline-flex',
-            flexShrink: 0,
-          }}
-        >
-          <X size={16} />
-        </button>
       </div>
-
-      {!isSuccess && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button
-            type="button"
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent(OPEN_REPORT_MODAL_EVENT, {
-                  detail: {
-                    category: 'bug',
-                    subject: `Query Failed${item.target ? `: ${item.target}` : ''}`,
-                    description: `Query failed on ${typeof window !== 'undefined' ? window.location.pathname : '/'}\nTarget: ${item.target || 'Database query'}\nError: ${item.detail || item.message}`,
-                  },
-                })
-              );
-              setItem(null);
-            }}
-            style={{
-              background: 'rgba(255, 255, 255, 0.2)',
-              border: '1px solid rgba(255, 255, 255, 0.45)',
-              color: '#ffffff',
-              borderRadius: 8,
-              padding: '5px 11px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Flag size={13} /> Report to Admin
-          </button>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={() => setItem(null)}
+        aria-label="Dismiss error notice"
+        style={{
+          background: 'none',
+          border: 'none',
+          color: 'var(--text-muted)',
+          cursor: 'pointer',
+          padding: 2,
+          display: 'inline-flex',
+          flexShrink: 0,
+        }}
+      >
+        <X size={15} />
+      </button>
     </div>
   );
 };
