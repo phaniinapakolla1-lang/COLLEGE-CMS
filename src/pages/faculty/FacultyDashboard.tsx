@@ -391,7 +391,7 @@ export const FacultyAttendancePage: React.FC = () => {
   };
 
   return (
-    <div className="erp-content">
+    <div className="erp-content faculty-attendance-page">
       <div className="page-header">
         <div>
           <h1 className="page-title">Take Attendance</h1>
