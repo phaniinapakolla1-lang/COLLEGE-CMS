@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Award, CheckCircle2, ClipboardList, Clock, ExternalLink, Eye, GraduationCap, Link2, Printer } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -163,6 +163,90 @@ export const StudentDashboard: React.FC = () => {
     });
   }, [demo, profile?.id, selectedClassSectionId, selectedSemesterId]);
 
+  const selectedDayRecords = useMemo(
+    () => selectedCalendarDate ? allRecords.filter((record) => record.date === selectedCalendarDate) : [],
+    [allRecords, selectedCalendarDate],
+  );
+  const calendarRecordsByDate = useMemo(() => {
+    const grouped: Record<string, typeof allRecords> = {};
+    allRecords.forEach((record) => {
+      (grouped[record.date] ||= []).push(record);
+    });
+    return grouped;
+  }, [allRecords]);
+
+  useEffect(() => {
+    if (!selectedCalendarDate) return;
+    let cancelled = false;
+
+    const loadSelectedDay = async () => {
+      setDayLoading(true);
+      setDayError('');
+      if (demo) {
+        setDaySchedule(
+          selectedCalendarDate === localISODate()
+            ? [{ id: 'demo-schedule-1', start_time: '09:30', end_time: '10:20', room: 'Room 302', subject: 'Database Management Systems', faculty: 'Dr. Ananya Rao' }]
+            : [],
+        );
+        setDayEvents([]);
+        setDayLoading(false);
+        return;
+      }
+
+      const dayDate = new Date(\`\${selectedCalendarDate}T12:00:00\`);
+      const dayOfWeek = dayDate.getDay() === 0 ? 7 : dayDate.getDay();
+      const dayStart = new Date(\`\${selectedCalendarDate}T00:00:00\`).toISOString();
+      const dayEnd = new Date(\`\${selectedCalendarDate}T23:59:59.999\`).toISOString();
+
+      try {
+        const schedulePromise = selectedClassSectionId
+          ? supabase
+              .from('weekly_schedule_slots')
+              .select('id, start_time, end_time, room, teaching_assignments!inner(class_section_id, subjects(code, name), profiles:faculty_id(full_name))')
+              .eq('day_of_week', dayOfWeek)
+              .eq('teaching_assignments.class_section_id', selectedClassSectionId)
+              .order('start_time', { ascending: true })
+          : Promise.resolve({ data: [], error: null } as any);
+
+        const eventsPromise = supabase
+          .from('calendar_events')
+          .select('id, title, description, event_type, start_at, end_at, class_section_id, department_id')
+          .lte('start_at', dayEnd)
+          .gte('end_at', dayStart)
+          .order('start_at', { ascending: true })
+          .limit(100);
+
+        const [scheduleResult, eventsResult] = await Promise.all([schedulePromise, eventsPromise]);
+        if (cancelled) return;
+        if (scheduleResult.error) throw scheduleResult.error;
+        if (eventsResult.error) throw eventsResult.error;
+
+        setDaySchedule((scheduleResult.data || []).map((slot: any) => ({
+          id: slot.id,
+          start_time: String(slot.start_time || '').slice(0, 5),
+          end_time: slot.end_time ? String(slot.end_time).slice(0, 5) : '',
+          room: slot.room || 'TBA',
+          subject: slot.teaching_assignments?.subjects?.name || 'Class',
+          faculty: slot.teaching_assignments?.profiles?.full_name || 'Faculty',
+        })));
+
+        const visibleEvents = (eventsResult.data || []).filter((event: any) =>
+          (!event.class_section_id || event.class_section_id === selectedClassSectionId) &&
+          (!event.department_id || event.department_id === profile?.department_id),
+        );
+        setDayEvents(visibleEvents as any);
+      } catch (error: any) {
+        if (!cancelled) setDayError(error?.message || 'Could not load this date’s schedule and notices.');
+      } finally {
+        if (!cancelled) setDayLoading(false);
+      }
+    };
+
+    void loadSelectedDay();
+    return () => { cancelled = true; };
+  }, [selectedCalendarDate, selectedClassSectionId, profile?.department_id, demo]);
+
+
   return (
     <div className="erp-content">
       <div className="page-header">
@@ -248,6 +332,13 @@ export const StudentAttendancePage: React.FC = () => {
     demo ? [{ session_id: 's1', date: localISODate(), slot: 1, subject: 'DBMS', status: 'present' }] : []
   );
   const [calMonth, setCalMonth] = useState(() => localISODate().slice(0, 7));
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
+  const [dayPanel, setDayPanel] = useState<'attendance' | 'schedule' | 'events' | 'notices'>('attendance');
+  const [daySchedule, setDaySchedule] = useState<Array<{ id: string; start_time: string; end_time?: string; room?: string; subject: string; faculty: string }>>([]);
+  const [dayEvents, setDayEvents] = useState<Array<{ id: string; title: string; description: string; event_type: string; start_at: string; end_at: string }>>([]);
+  const [dayLoading, setDayLoading] = useState(false);
+  const [dayError, setDayError] = useState('');
+
 
   useEffect(() => {
     if (demo) return;
@@ -524,32 +615,178 @@ export const StudentAttendancePage: React.FC = () => {
       )}
 
       {attTab === 'month' && (
-        <div className="card no-print" style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <strong>Monthly Attendance Calendar</strong>
-            <input type="month" style={{ width: 'auto' }} value={calMonth} onChange={(e) => setCalMonth(e.target.value)} />
+        <div className="card no-print student-attendance-calendar" style={{ marginBottom: 20 }}>
+          <div className="student-attendance-calendar-header">
+            <div>
+              <strong>Monthly Attendance Calendar</strong>
+              <div className="student-calendar-legend">
+                <span><i className="calendar-dot calendar-dot-present" /> Present / OD</span>
+                <span><i className="calendar-dot calendar-dot-late" /> Late</span>
+                <span><i className="calendar-dot calendar-dot-absent" /> Absent</span>
+              </div>
+            </div>
+            <div className="student-calendar-month-tools">
+              <button
+                type="button"
+                className="btn"
+                aria-label="Previous month"
+                onClick={() => {
+                  const next = new Date(yr, mo - 1, 1);
+                  setCalMonth(\`\${next.getFullYear()}-\${String(next.getMonth() + 1).padStart(2, '0')}\`);
+                }}
+              >‹</button>
+              <input type="month" aria-label="Attendance calendar month" style={{ width: 'auto' }} value={calMonth} onChange={(e) => setCalMonth(e.target.value)} />
+              <button
+                type="button"
+                className="btn"
+                aria-label="Next month"
+                onClick={() => {
+                  const next = new Date(yr, mo + 1, 1);
+                  setCalMonth(\`\${next.getFullYear()}-\${String(next.getMonth() + 1).padStart(2, '0')}\`);
+                }}
+              >›</button>
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 }}>
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', textAlign: 'center' }}>{d}</div>
+
+          <div className="student-attendance-calendar-grid">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+              <div key={day} className="student-calendar-weekday">{day}</div>
             ))}
-            {Array.from({ length: firstDow }).map((_, i) => <div key={`empty-${i}`} />)}
-            {Array.from({ length: daysInMonth }).map((_, idx) => {
-              const dayNum = idx + 1;
-              const iso = `${calMonth}-${String(dayNum).padStart(2, '0')}`;
-              const dayRecs = allRecords.filter((r) => r.date === iso);
+            {Array.from({ length: firstDow }).map((_, index) => (
+              <div key={\`empty-\${index}\`} className="student-calendar-empty" />
+            ))}
+            {Array.from({ length: daysInMonth }).map((_, index) => {
+              const dayNumber = index + 1;
+              const iso = \`\${calMonth}-\${String(dayNumber).padStart(2, '0')}\`;
+              const records = calendarRecordsByDate[iso] || [];
+              const present = records.filter((record) => record.status === 'present' || record.status === 'od').length;
+              const late = records.filter((record) => record.status === 'late').length;
+              const absent = records.filter((record) => record.status === 'absent').length;
+              const selected = selectedCalendarDate === iso;
+              const today = iso === localISODate();
+
               return (
-                <div key={iso} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 6, minHeight: 62, fontSize: 11.5 }}>
-                  <div className="mono" style={{ fontWeight: 700, marginBottom: 4 }}>{dayNum}</div>
-                  {dayRecs.map((dr, j) => (
-                    <div key={j} className={`badge ${dr.status === 'present' ? 'badge-success' : dr.status === 'od' ? 'badge-primary' : dr.status === 'late' ? 'badge-warn' : 'badge-danger'}`} style={{ fontSize: 10, padding: '1px 5px', marginBottom: 2, display: 'block' }}>
-                      {dr.status === 'od' ? 'OD' : dr.status.slice(0, 1).toUpperCase()} · {dr.subject.slice(0, 8)}
-                    </div>
-                  ))}
-                </div>
+                <button
+                  key={iso}
+                  type="button"
+                  className={\`student-calendar-day \${selected ? 'is-selected' : ''} \${today ? 'is-today' : ''} \${records.length ? 'has-attendance' : ''}\`}
+                  aria-pressed={selected}
+                  aria-label={\`\${iso}: \${records.length} attendance sessions, \${present} present, \${late} late, \${absent} absent. Select to view details.\`}
+                  onClick={() => {
+                    setSelectedCalendarDate(iso);
+                    setDayPanel('attendance');
+                  }}
+                >
+                  <span className="student-calendar-day-number">{dayNumber}</span>
+                  {records.length > 0 ? (
+                    <>
+                      <span className="student-calendar-session-count">{records.length} {records.length === 1 ? 'class' : 'classes'}</span>
+                      <span className="student-calendar-dots">
+                        {present > 0 && <i className="calendar-dot calendar-dot-present" />}
+                        {late > 0 && <i className="calendar-dot calendar-dot-late" />}
+                        {absent > 0 && <i className="calendar-dot calendar-dot-absent" />}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="student-calendar-no-record">—</span>
+                  )}
+                </button>
               );
             })}
           </div>
+
+          {selectedCalendarDate && (
+            <section className="student-calendar-day-panel" aria-label={\`Details for \${selectedCalendarDate}\`}>
+              <div className="student-calendar-day-panel-heading">
+                <div>
+                  <strong>{new Date(\`\${selectedCalendarDate}T12:00:00\`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
+                  <div className="student-calendar-day-summary">
+                    {selectedDayRecords.length} attendance sessions recorded
+                  </div>
+                </div>
+                <div className="student-calendar-day-picker">
+                  <label htmlFor="student-day-detail-select">Show</label>
+                  <select id="student-day-detail-select" value={dayPanel} onChange={(e) => setDayPanel(e.target.value as typeof dayPanel)}>
+                    <option value="attendance">Attendance</option>
+                    <option value="schedule">Today’s schedule</option>
+                    <option value="events">Events &amp; holidays</option>
+                    <option value="notices">Notices &amp; deadlines</option>
+                  </select>
+                </div>
+              </div>
+
+              {dayLoading ? (
+                <div className="student-calendar-empty-state">Loading selected date…</div>
+              ) : dayError ? (
+                <div className="erp-alert erp-alert-error" role="alert">{dayError}</div>
+              ) : dayPanel === 'attendance' ? (
+                selectedDayRecords.length === 0 ? (
+                  <div className="student-calendar-empty-state">No attendance has been recorded for this date.</div>
+                ) : (
+                  <div className="student-calendar-detail-list">
+                    {selectedDayRecords
+                      .slice()
+                      .sort((a, b) => a.slot - b.slot || a.subject.localeCompare(b.subject))
+                      .map((record) => (
+                        <div key={record.session_id} className="student-calendar-detail-row">
+                          <div>
+                            <strong>{record.subject}</strong>
+                            <small>Period {record.slot}</small>
+                          </div>
+                          <span className={\`badge \${record.status === 'present' ? 'badge-success' : record.status === 'od' ? 'badge-primary' : record.status === 'late' ? 'badge-warn' : 'badge-danger'}\`}>
+                            {record.status === 'od' ? 'On Duty' : record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                )
+              ) : dayPanel === 'schedule' ? (
+                daySchedule.length === 0 ? (
+                  <div className="student-calendar-empty-state">No classes are scheduled for this day.</div>
+                ) : (
+                  <div className="student-calendar-detail-list">
+                    {daySchedule.map((slot) => (
+                      <div key={slot.id} className="student-calendar-detail-row">
+                        <div>
+                          <strong>{slot.subject}</strong>
+                          <small>{slot.faculty} · {slot.room || 'Room TBA'}</small>
+                        </div>
+                        <span className="badge badge-primary mono">{slot.start_time}{slot.end_time ? \`–\${slot.end_time}\` : ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : (
+                (() => {
+                  const selectedTypeEvents = dayEvents.filter((event) =>
+                    dayPanel === 'notices'
+                      ? event.event_type === 'class_note'
+                      : event.event_type !== 'class_note',
+                  );
+                  return selectedTypeEvents.length === 0 ? (
+                    <div className="student-calendar-empty-state">
+                      {dayPanel === 'notices' ? 'No notices or deadlines for this date.' : 'No events or holidays for this date.'}
+                    </div>
+                  ) : (
+                    <div className="student-calendar-detail-list">
+                      {selectedTypeEvents.map((event) => (
+                        <div key={event.id} className="student-calendar-detail-row">
+                          <div>
+                            <strong>{event.title}</strong>
+                            <small>{event.description || event.event_type.replace('_', ' ')}</small>
+                          </div>
+                          <span className="badge">{event.event_type.replace('_', ' ')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()
+              )}
+            </section>
+          )}
+          {!selectedCalendarDate && (
+            <div className="student-calendar-hint">Select a date to view its attendance, class schedule, events, or notices.</div>
+          )}
         </div>
       )}
 
