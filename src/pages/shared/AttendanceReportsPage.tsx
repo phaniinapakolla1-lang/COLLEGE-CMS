@@ -341,6 +341,12 @@ export const AttendanceReportsPage: React.FC = () => {
     () => monthlyRegister.rows.reduce((sum, row) => sum + row.attendanceDays, 0),
     [monthlyRegister.rows]
   );
+  const monthlyEligibilityCounts = useMemo(() => ({
+    total: monthlyBaseRegister.rows.length,
+    eligible: monthlyBaseRegister.rows.filter((row) => row.pct >= 75).length,
+    condonation: monthlyBaseRegister.rows.filter((row) => row.pct >= 65 && row.pct < 75).length,
+    detained: monthlyBaseRegister.rows.filter((row) => row.pct < 65).length,
+  }), [monthlyBaseRegister.rows]);
   const availableYears = useMemo(() => {
     const years = new Set<number>([new Date().getFullYear()]);
     for (const fact of facts) {
@@ -645,11 +651,13 @@ export const AttendanceReportsPage: React.FC = () => {
           </div>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{filterSummary}</span>
         </div>
+        {tab !== 'monthly' && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
           <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => applyDailyDate(0)}>Today&apos;s Attendance</button>
           <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => applyDailyDate(-1)}>Yesterday&apos;s Attendance</button>
           <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setFilters((current) => ({ ...current, fromDate: '', toDate: '' }))}>Clear Date Range</button>
         </div>
+        )}
         {/* OU 3-Band Attendance Eligibility Strip: >=75% Eligible | 65%-74.9% Condonation | <65% Detained */}
       <div
         className="card no-print"
@@ -673,7 +681,7 @@ export const AttendanceReportsPage: React.FC = () => {
             style={{ padding: '4px 10px', fontSize: 12 }}
             onClick={() => setEligibilityBand('all')}
           >
-            All Students ({eligibilityBands.total})
+            All Students ({tab === 'monthly' ? monthlyEligibilityCounts.total : eligibilityBands.total})
           </button>
           <button
             type="button"
@@ -681,7 +689,7 @@ export const AttendanceReportsPage: React.FC = () => {
             style={{ padding: '4px 10px', fontSize: 12, borderColor: 'rgba(16, 185, 129, 0.5)' }}
             onClick={() => setEligibilityBand('eligible')}
           >
-            ≥ 75% Eligible ({eligibilityBands.eligibleIds.size})
+            ≥ 75% Eligible ({tab === 'monthly' ? monthlyEligibilityCounts.eligible : eligibilityBands.eligibleIds.size})
           </button>
           <button
             type="button"
@@ -689,7 +697,7 @@ export const AttendanceReportsPage: React.FC = () => {
             style={{ padding: '4px 10px', fontSize: 12, borderColor: 'rgba(245, 158, 11, 0.6)' }}
             onClick={() => setEligibilityBand('condonation')}
           >
-            65% – 74.9% Condonation Band ({eligibilityBands.condonationIds.size})
+            65% – 74.9% Condonation Band ({tab === 'monthly' ? monthlyEligibilityCounts.condonation : eligibilityBands.condonationIds.size})
           </button>
           <button
             type="button"
@@ -697,7 +705,7 @@ export const AttendanceReportsPage: React.FC = () => {
             style={{ padding: '4px 10px', fontSize: 12, borderColor: 'rgba(239, 68, 68, 0.6)' }}
             onClick={() => setEligibilityBand('detained')}
           >
-            &lt; 65% Below Limit / Detained ({eligibilityBands.detainedIds.size})
+            &lt; 65% Below Limit / Detained ({tab === 'monthly' ? monthlyEligibilityCounts.detained : eligibilityBands.detainedIds.size})
           </button>
         </div>
       </div>
@@ -759,14 +767,16 @@ export const AttendanceReportsPage: React.FC = () => {
               placeholder="Search name, roll, or HTN..."
             />
           </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>From Date</label>
-            <input type="date" value={filters.fromDate} onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>To Date</label>
-            <input type="date" value={filters.toDate} onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))} />
-          </div>
+          {tab !== 'monthly' && (
+            <>
+              <div><label style={{ fontSize: 12, fontWeight: 600 }}>From Date</label>
+                <input type="date" value={filters.fromDate} onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))} />
+              </div>
+              <div><label style={{ fontSize: 12, fontWeight: 600 }}>To Date</label>
+                <input type="date" value={filters.toDate} onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))} />
+              </div>
+            </>
+          )}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', paddingBottom: 6, flexWrap: 'wrap' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
               <input
