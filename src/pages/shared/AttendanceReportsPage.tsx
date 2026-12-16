@@ -625,27 +625,29 @@ export const AttendanceReportsPage: React.FC = () => {
       <div className="kpi-grid no-print" style={{ marginBottom: 16 }}>
         <div className="kpi-card">
           <div className="kpi-label">Overall Attendance %</div>
-          <div className="kpi-value" style={{ color: overall.overallPct >= 75 ? 'var(--success)' : 'var(--danger)' }}>
-            {overall.totalMarks > 0 ? `${overall.overallPct}%` : '—'}
+          <div className="kpi-value" style={{ color: (tab === 'monthly' ? monthlyRegister.totals.pct : overall.overallPct) >= 75 ? 'var(--success)' : 'var(--danger)' }}>
+            {tab === 'monthly' ? `${monthlyRegister.totals.pct}%` : overall.totalMarks > 0 ? `${overall.overallPct}%` : '—'}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {overall.totalPresent} P · {overall.totalLate} L · {overall.totalAbsent} A ({overall.totalMarks} marks)
+            {tab === 'monthly'
+              ? `${monthlyRegister.totals.present} P · ${monthlyRegister.totals.late} L · ${monthlyRegister.totals.absent} A · ${monthlyRegister.totals.od} OD (${monthlyRegister.totals.conducted} marks)`
+              : `${overall.totalPresent} P · ${overall.totalLate} L · ${overall.totalAbsent} A (${overall.totalMarks} marks)`}
           </div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">Students Tracked</div>
-          <div className="kpi-value" style={{ color: 'var(--primary)' }}>{overall.uniqueStudents}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Within active filters</div>
+          <div className="kpi-value" style={{ color: 'var(--primary)' }}>{tab === 'monthly' ? monthlyRegister.totals.studentCount : overall.uniqueStudents}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tab === 'monthly' ? 'With attendance entries in selected month' : 'Within active filters'}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">Conducted Sessions</div>
-          <div className="kpi-value">{overall.uniqueSessions}</div>
+          <div className="kpi-value">{tab === 'monthly' ? monthlyRegister.totals.uniqueSessions : overall.uniqueSessions}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Cancelled sessions excluded</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">Attendance Shortage (&lt;75%)</div>
-          <div className="kpi-value" style={{ color: overall.shortageStudents > 0 ? 'var(--danger)' : 'var(--success)' }}>{overall.shortageStudents}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{overall.shortageStudents > 0 ? 'Needs review / counselling' : 'All students ≥ 75%'}</div>
+          <div className="kpi-value" style={{ color: (tab === 'monthly' ? monthlyRegister.rows.filter((row) => row.shortage).length : overall.shortageStudents) > 0 ? 'var(--danger)' : 'var(--success)' }}>{tab === 'monthly' ? monthlyRegister.rows.filter((row) => row.shortage).length : overall.shortageStudents}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{(tab === 'monthly' ? monthlyRegister.rows.filter((row) => row.shortage).length : overall.shortageStudents) > 0 ? 'Needs review / counselling' : 'All students ≥ 75%'}</div>
         </div>
       </div>
 
