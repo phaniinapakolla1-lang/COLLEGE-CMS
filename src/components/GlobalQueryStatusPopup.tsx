@@ -75,7 +75,7 @@ export const GlobalQueryStatusPopup: React.FC = () => {
           </div>
         )}
         <div style={{ color: 'var(--text-muted)', fontSize: 10.5, marginTop: 4 }}>
-          This technical error is captured for support automatically.
+          This error will be sent automatically once support reporting is enabled.
         </div>
       </div>
       <button
