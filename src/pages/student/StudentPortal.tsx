@@ -193,10 +193,10 @@ export const StudentDashboard: React.FC = () => {
         return;
       }
 
-      const dayDate = new Date(\`\${selectedCalendarDate}T12:00:00\`);
+      const dayDate = new Date(`${selectedCalendarDate}T12:00:00`);
       const dayOfWeek = dayDate.getDay() === 0 ? 7 : dayDate.getDay();
-      const dayStart = new Date(\`\${selectedCalendarDate}T00:00:00\`).toISOString();
-      const dayEnd = new Date(\`\${selectedCalendarDate}T23:59:59.999\`).toISOString();
+      const dayStart = new Date(`${selectedCalendarDate}T00:00:00`).toISOString();
+      const dayEnd = new Date(`${selectedCalendarDate}T23:59:59.999`).toISOString();
 
       try {
         const schedulePromise = selectedClassSectionId
@@ -632,7 +632,7 @@ export const StudentAttendancePage: React.FC = () => {
                 aria-label="Previous month"
                 onClick={() => {
                   const next = new Date(yr, mo - 1, 1);
-                  setCalMonth(\`\${next.getFullYear()}-\${String(next.getMonth() + 1).padStart(2, '0')}\`);
+                  setCalMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
                 }}
               >‹</button>
               <input type="month" aria-label="Attendance calendar month" style={{ width: 'auto' }} value={calMonth} onChange={(e) => setCalMonth(e.target.value)} />
@@ -642,7 +642,7 @@ export const StudentAttendancePage: React.FC = () => {
                 aria-label="Next month"
                 onClick={() => {
                   const next = new Date(yr, mo + 1, 1);
-                  setCalMonth(\`\${next.getFullYear()}-\${String(next.getMonth() + 1).padStart(2, '0')}\`);
+                  setCalMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
                 }}
               >›</button>
             </div>
@@ -653,11 +653,11 @@ export const StudentAttendancePage: React.FC = () => {
               <div key={day} className="student-calendar-weekday">{day}</div>
             ))}
             {Array.from({ length: firstDow }).map((_, index) => (
-              <div key={\`empty-\${index}\`} className="student-calendar-empty" />
+              <div key={`empty-${index}`} className="student-calendar-empty" />
             ))}
             {Array.from({ length: daysInMonth }).map((_, index) => {
               const dayNumber = index + 1;
-              const iso = \`\${calMonth}-\${String(dayNumber).padStart(2, '0')}\`;
+              const iso = `${calMonth}-${String(dayNumber).padStart(2, '0')}`;
               const records = calendarRecordsByDate[iso] || [];
               const present = records.filter((record) => record.status === 'present' || record.status === 'od').length;
               const late = records.filter((record) => record.status === 'late').length;
@@ -669,9 +669,9 @@ export const StudentAttendancePage: React.FC = () => {
                 <button
                   key={iso}
                   type="button"
-                  className={\`student-calendar-day \${selected ? 'is-selected' : ''} \${today ? 'is-today' : ''} \${records.length ? 'has-attendance' : ''}\`}
+                  className={`student-calendar-day ${selected ? 'is-selected' : ''} ${today ? 'is-today' : ''} ${records.length ? 'has-attendance' : ''}`}
                   aria-pressed={selected}
-                  aria-label={\`\${iso}: \${records.length} attendance sessions, \${present} present, \${late} late, \${absent} absent. Select to view details.\`}
+                  aria-label={`${iso}: ${records.length} attendance sessions, ${present} present, ${late} late, ${absent} absent. Select to view details.`}
                   onClick={() => {
                     setSelectedCalendarDate(iso);
                     setDayPanel('attendance');
@@ -696,10 +696,10 @@ export const StudentAttendancePage: React.FC = () => {
           </div>
 
           {selectedCalendarDate && (
-            <section className="student-calendar-day-panel" aria-label={\`Details for \${selectedCalendarDate}\`}>
+            <section className="student-calendar-day-panel" aria-label={`Details for ${selectedCalendarDate}`}>
               <div className="student-calendar-day-panel-heading">
                 <div>
-                  <strong>{new Date(\`\${selectedCalendarDate}T12:00:00\`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
+                  <strong>{new Date(`${selectedCalendarDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
                   <div className="student-calendar-day-summary">
                     {selectedDayRecords.length} attendance sessions recorded
                   </div>
@@ -733,7 +733,7 @@ export const StudentAttendancePage: React.FC = () => {
                             <strong>{record.subject}</strong>
                             <small>Period {record.slot}</small>
                           </div>
-                          <span className={\`badge \${record.status === 'present' ? 'badge-success' : record.status === 'od' ? 'badge-primary' : record.status === 'late' ? 'badge-warn' : 'badge-danger'}\`}>
+                          <span className={`badge ${record.status === 'present' ? 'badge-success' : record.status === 'od' ? 'badge-primary' : record.status === 'late' ? 'badge-warn' : 'badge-danger'}`}>
                             {record.status === 'od' ? 'On Duty' : record.status.charAt(0).toUpperCase() + record.status.slice(1)}
                           </span>
                         </div>
@@ -751,7 +751,7 @@ export const StudentAttendancePage: React.FC = () => {
                           <strong>{slot.subject}</strong>
                           <small>{slot.faculty} · {slot.room || 'Room TBA'}</small>
                         </div>
-                        <span className="badge badge-primary mono">{slot.start_time}{slot.end_time ? \`–\${slot.end_time}\` : ''}</span>
+                        <span className="badge badge-primary mono">{slot.start_time}{slot.end_time ? `–${slot.end_time}` : ''}</span>
                       </div>
                     ))}
                   </div>
