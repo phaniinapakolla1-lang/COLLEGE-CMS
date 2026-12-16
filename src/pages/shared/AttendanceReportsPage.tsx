@@ -323,13 +323,23 @@ export const AttendanceReportsPage: React.FC = () => {
     [monthlyFilteredFacts, selectedYear, selectedMonth]
   );
   const monthlyFactsForDisplay = useMemo(() => {
-    if (!filters.onlyShortage) return monthlyFilteredFacts;
-    const shortageIds = new Set(monthlyBaseRegister.rows.filter((row) => row.shortage).map((row) => row.student_id));
-    return monthlyFilteredFacts.filter((fact) => shortageIds.has(fact.student_id));
-  }, [monthlyFilteredFacts, monthlyBaseRegister, filters.onlyShortage]);
+    if (!filters.onlyShortage && eligibilityBand === 'all') return monthlyFilteredFacts;
+    const includedIds = new Set(monthlyBaseRegister.rows.filter((row) => {
+      if (filters.onlyShortage && !row.shortage) return false;
+      if (eligibilityBand === 'eligible') return row.pct >= 75;
+      if (eligibilityBand === 'condonation') return row.pct >= 65 && row.pct < 75;
+      if (eligibilityBand === 'detained') return row.pct < 65;
+      return true;
+    }).map((row) => row.student_id));
+    return monthlyFilteredFacts.filter((fact) => includedIds.has(fact.student_id));
+  }, [monthlyFilteredFacts, monthlyBaseRegister, filters.onlyShortage, eligibilityBand]);
   const monthlyRegister = useMemo(
     () => buildMonthlyAttendanceRegister(monthlyFactsForDisplay, selectedYear, selectedMonth),
     [monthlyFactsForDisplay, selectedYear, selectedMonth]
+  );
+  const monthlyAttendanceDaysTotal = useMemo(
+    () => monthlyRegister.rows.reduce((sum, row) => sum + row.attendanceDays, 0),
+    [monthlyRegister.rows]
   );
   const availableYears = useMemo(() => {
     const years = new Set<number>([new Date().getFullYear()]);
@@ -388,17 +398,17 @@ export const AttendanceReportsPage: React.FC = () => {
       const headers = [
         'Roll No', 'Permanent HTN', 'Student Name', 'Class / Section',
         ...monthlyRegister.days.map((day) => formatMonthDayHeading(selectedYear, selectedMonth, day)),
-        'Sessions', 'Present', 'Late', 'Absent', 'OD', 'Attendance %',
+        'Days Present', 'Sessions', 'Present', 'Late', 'Absent', 'OD', 'Attendance %',
       ];
       const rows = monthlyRegister.rows.map((row) => [
         row.roll_no, row.permanent_htn || '—', row.student_name, row.class_label,
         ...monthlyRegister.days.map((day) => formatMonthlyDay(row.days[day])),
-        row.conducted, row.present, row.late, row.absent, row.od, `${row.pct}%`,
+        row.attendanceDays, row.conducted, row.present, row.late, row.absent, row.od, `${row.pct}%`,
       ]);
       rows.push([
         'OVERALL', '—', `${monthlyRegister.totals.studentCount} Students`, 'Selected filters',
         ...monthlyRegister.days.map((day) => formatMonthlyDay(monthlyRegister.dayTotals[day])),
-        monthlyRegister.totals.conducted, monthlyRegister.totals.present, monthlyRegister.totals.late,
+        monthlyAttendanceDaysTotal, monthlyRegister.totals.conducted, monthlyRegister.totals.present, monthlyRegister.totals.late,
         monthlyRegister.totals.absent, monthlyRegister.totals.od, `${monthlyRegister.totals.pct}%`,
       ]);
       return { title: `${MONTH_LABELS[selectedMonth - 1]} ${selectedYear} Monthly Attendance Register`, fileStem: `attendance-register-${selectedYear}-${String(selectedMonth).padStart(2, '0')}`, headers, rows };
@@ -1012,11 +1022,11 @@ export const AttendanceReportsPage: React.FC = () => {
               <thead><tr>
                 <th>Roll No</th><th>Student Name</th><th>Class / Section</th>
                 {monthlyRegister.days.map((day) => <th key={'m-head-' + day} title={formatMonthDayHeading(selectedYear, selectedMonth, day)} style={{ textAlign: 'center', minWidth: 40 }}>{formatMonthDayHeading(selectedYear, selectedMonth, day)}</th>)}
-                <th>Sessions</th><th>P</th><th>L</th><th>A</th><th>OD</th><th>Attendance %</th>
+                <th>Days Present</th><th>Sessions</th><th>P</th><th>L</th><th>A</th><th>OD</th><th>Attendance %</th>
               </tr></thead>
               <tbody>
                 {monthlyRegister.rows.length === 0 ? (
-                  <tr><td colSpan={9 + monthlyRegister.days.length} style={{ color: 'var(--text-muted)' }}>No attendance entries found for {MONTH_LABELS[selectedMonth - 1]} {selectedYear} with the selected filters.</td></tr>
+                  <tr><td colSpan={10 + monthlyRegister.days.length} style={{ color: 'var(--text-muted)' }}>No attendance entries found for {MONTH_LABELS[selectedMonth - 1]} {selectedYear} with the selected filters.</td></tr>
                 ) : monthlyRegister.rows.map((row) => (
                   <tr key={'month-' + row.student_id}>
                     <td className="mono">{row.roll_no}</td><td style={{ fontWeight: 600 }}>{row.student_name}</td><td>{row.class_label}</td>
@@ -1026,7 +1036,7 @@ export const AttendanceReportsPage: React.FC = () => {
                       const cellTitle = cell ? ('Present: ' + cell.present + ', Late: ' + cell.late + ', Absent: ' + cell.absent + ', OD: ' + cell.od) : 'No attendance entry recorded';
                       return <td key={'month-' + row.student_id + '-' + day} title={cellTitle} className="mono" style={{ textAlign: 'center', fontSize: 11, fontWeight: cell ? 700 : 400, color: cellColor }}>{formatMonthlyDay(cell)}</td>;
                     })}
-                    <td className="mono">{row.conducted}</td><td className="mono">{row.present}</td><td className="mono">{row.late}</td><td className="mono">{row.absent}</td><td className="mono">{row.od}</td>
+                    <td className="mono">{row.attendanceDays}</td><td className="mono">{row.conducted}</td><td className="mono">{row.present}</td><td className="mono">{row.late}</td><td className="mono">{row.absent}</td><td className="mono">{row.od}</td>
                     <td className="mono"><strong style={{ color: row.pct >= 75 ? 'var(--success)' : 'var(--danger)' }}>{row.pct}%</strong></td>
                   </tr>
                 ))}
@@ -1035,7 +1045,7 @@ export const AttendanceReportsPage: React.FC = () => {
                 <tfoot><tr style={{ fontWeight: 700, background: 'var(--surface-alt)' }}>
                   <td colSpan={3}>Monthly Total ({monthlyRegister.totals.studentCount} Students)</td>
                   {monthlyRegister.days.map((day) => <td key={'month-total-' + day} className="mono" style={{ textAlign: 'center', fontSize: 11 }}>{formatMonthlyDay(monthlyRegister.dayTotals[day])}</td>)}
-                  <td className="mono">{monthlyRegister.totals.conducted}</td><td className="mono">{monthlyRegister.totals.present}</td><td className="mono">{monthlyRegister.totals.late}</td><td className="mono">{monthlyRegister.totals.absent}</td><td className="mono">{monthlyRegister.totals.od}</td><td className="mono">{monthlyRegister.totals.pct}%</td>
+                  <td className="mono">{monthlyAttendanceDaysTotal}</td><td className="mono">{monthlyRegister.totals.conducted}</td><td className="mono">{monthlyRegister.totals.present}</td><td className="mono">{monthlyRegister.totals.late}</td><td className="mono">{monthlyRegister.totals.absent}</td><td className="mono">{monthlyRegister.totals.od}</td><td className="mono">{monthlyRegister.totals.pct}%</td>
                 </tr></tfoot>
               )}
             </table>
@@ -1115,18 +1125,18 @@ export const AttendanceReportsPage: React.FC = () => {
             <h3 className="attendance-print-section">{MONTH_LABELS[selectedMonth - 1]} {selectedYear} — Student Daily Attendance Register</h3>
             <table className="attendance-print-table attendance-monthly-register-table">
               <thead><tr>
-                <th style={{ width: '13mm' }}>Roll No</th><th style={{ width: '42mm' }}>Student Name</th><th style={{ width: '22mm' }}>Class</th>
-                {monthlyRegister.days.map((day) => <th key={'pm-month-' + day} style={{ width: '6mm', textAlign: 'center', padding: '2px 1px' }}>{day}</th>)}
-                <th style={{ width: '8mm' }}>Cls</th><th style={{ width: '7mm' }}>P</th><th style={{ width: '7mm' }}>L</th><th style={{ width: '7mm' }}>A</th><th style={{ width: '8mm' }}>OD</th><th style={{ width: '10mm' }}>%</th>
+                <th style={{ width: '12mm' }}>Roll No</th><th style={{ width: '30mm' }}>Student Name</th><th style={{ width: '17mm' }}>Class</th>
+                {monthlyRegister.days.map((day) => <th key={'pm-month-' + day} style={{ width: '5.8mm', textAlign: 'center', padding: '2px 1px' }}>{day}</th>)}
+                <th style={{ width: '9mm' }}>Days</th><th style={{ width: '8mm' }}>Cls</th><th style={{ width: '6mm' }}>P</th><th style={{ width: '6mm' }}>L</th><th style={{ width: '6mm' }}>A</th><th style={{ width: '7mm' }}>OD</th><th style={{ width: '9mm' }}>%</th>
               </tr></thead>
               <tbody>
                 {monthlyRegister.rows.length === 0 ? (
-                  <tr><td colSpan={9 + monthlyRegister.days.length}>No attendance entries found for this month and the selected filters.</td></tr>
+                  <tr><td colSpan={10 + monthlyRegister.days.length}>No attendance entries found for this month and the selected filters.</td></tr>
                 ) : monthlyRegister.rows.map((row) => (
                   <tr key={'pmr-' + row.student_id}>
                     <td>{row.roll_no}</td><td>{row.student_name}</td><td>{row.class_label}</td>
                     {monthlyRegister.days.map((day) => <td key={'pmrc-' + row.student_id + '-' + day} style={{ textAlign: 'center', padding: '2px 1px', fontSize: '6pt' }}>{formatMonthlyDay(row.days[day])}</td>)}
-                    <td>{row.conducted}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.od}</td><td><strong>{row.pct}%</strong></td>
+                    <td>{row.attendanceDays}</td><td>{row.conducted}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.od}</td><td><strong>{row.pct}%</strong></td>
                   </tr>
                 ))}
               </tbody>
@@ -1134,7 +1144,7 @@ export const AttendanceReportsPage: React.FC = () => {
                 <tfoot><tr>
                   <td colSpan={3}>Monthly Total ({monthlyRegister.totals.studentCount} Students)</td>
                   {monthlyRegister.days.map((day) => <td key={'pmrt-' + day} style={{ textAlign: 'center', padding: '2px 1px', fontSize: '6pt' }}>{formatMonthlyDay(monthlyRegister.dayTotals[day])}</td>)}
-                  <td>{monthlyRegister.totals.conducted}</td><td>{monthlyRegister.totals.present}</td><td>{monthlyRegister.totals.late}</td><td>{monthlyRegister.totals.absent}</td><td>{monthlyRegister.totals.od}</td><td>{monthlyRegister.totals.pct}%</td>
+                  <td>{monthlyAttendanceDaysTotal}</td><td>{monthlyRegister.totals.conducted}</td><td>{monthlyRegister.totals.present}</td><td>{monthlyRegister.totals.late}</td><td>{monthlyRegister.totals.absent}</td><td>{monthlyRegister.totals.od}</td><td>{monthlyRegister.totals.pct}%</td>
                 </tr></tfoot>
               )}
             </table>
