@@ -47,6 +47,9 @@ export const CalendarPage: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<'month' | 'week' | 'day' | 'agenda' | 'history'>('month');
   const [sourceFilter, setSourceFilter] = useState<'all' | CalendarSourceKind>('all');
+  const [eventTypeFilter, setEventTypeFilter] = useState<'all' | CalendarEventItem['type']>('all');
+  const [dateFromFilter, setDateFromFilter] = useState('');
+  const [dateToFilter, setDateToFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [startTime, setStartTime] = useState('09:00');
@@ -197,10 +200,48 @@ export const CalendarPage: React.FC = () => {
     }
   }, [loadAllSources, profile?.id, profile?.role]);
 
-  const filteredEvents = useMemo(
-    () => filterCalendarItems(events, { sourceFilter, searchQuery }),
-    [events, sourceFilter, searchQuery],
-  );
+  const dateFilterInvalid = Boolean(dateFromFilter && dateToFilter && dateFromFilter > dateToFilter);
+  const filteredEvents = useMemo(() => {
+    if (dateFilterInvalid) return [];
+    return filterCalendarItems(events, { sourceFilter, searchQuery }).filter((item) => {
+      if (eventTypeFilter !== 'all' && item.type !== eventTypeFilter) return false;
+      const itemEnd = item.endDate || item.date;
+      if (dateFromFilter && itemEnd < dateFromFilter) return false;
+      if (dateToFilter && item.date > dateToFilter) return false;
+      return true;
+    });
+  }, [events, sourceFilter, searchQuery, eventTypeFilter, dateFromFilter, dateToFilter, dateFilterInvalid]);
+
+  const calendarYears = useMemo(() => {
+    const years = new Set<number>();
+    const currentYear = new Date().getFullYear();
+    for (let year = currentYear - 5; year <= currentYear + 5; year += 1) years.add(year);
+    years.add(viewYear);
+    for (const item of events) {
+      const startYear = Number(item.date.slice(0, 4));
+      const endYear = Number((item.endDate || item.date).slice(0, 4));
+      if (Number.isInteger(startYear) && startYear > 1900) years.add(startYear);
+      if (Number.isInteger(endYear) && endYear > 1900) years.add(endYear);
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [events, viewYear]);
+
+  const jumpToCalendarPeriod = (year: number, month: number) => {
+    const next = new Date(year, month, 1);
+    const iso = localISODate(next);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+    setSelectedDate(iso);
+    setEndDate(iso);
+  };
+
+  const resetCalendarFilters = () => {
+    setSourceFilter('all');
+    setEventTypeFilter('all');
+    setDateFromFilter('');
+    setDateToFilter('');
+    setSearchQuery('');
+  };
 
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
@@ -441,16 +482,35 @@ export const CalendarPage: React.FC = () => {
             </button>
           ))}
         </div>
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)' }} />
-          <input
-            aria-label="Search calendar"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search events, classes, or deadlines…"
-            style={{ paddingLeft: 30, minWidth: 210 }}
-          />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end', width: '100%' }}>
+          <div style={{ minWidth: 175, flex: '1 1 175px' }}>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Event type</label>
+            <select aria-label="Filter calendar by event type" value={eventTypeFilter} onChange={(e) => setEventTypeFilter(e.target.value as typeof eventTypeFilter)}>
+              <option value="all">All event types</option>
+              <option value="holiday">Holidays / Vacations</option>
+              <option value="college_event">College Events / Exams</option>
+              <option value="department_event">Department Events</option>
+              <option value="class_note">Academic Deadlines / Notes</option>
+            </select>
+          </div>
+          <div style={{ minWidth: 155, flex: '1 1 155px' }}>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>From date</label>
+            <input aria-label="Calendar events from date" type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} />
+          </div>
+          <div style={{ minWidth: 155, flex: '1 1 155px' }}>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>To date</label>
+            <input aria-label="Calendar events to date" type="date" min={dateFromFilter || undefined} value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} />
+          </div>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 210px' }}>
+            <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)' }} />
+            <input aria-label="Search calendar" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search events, classes, or deadlines…" style={{ paddingLeft: 30, minWidth: 0, width: '100%' }} />
+          </div>
+          <button type="button" className="btn" onClick={resetCalendarFilters} disabled={sourceFilter === 'all' && eventTypeFilter === 'all' && !dateFromFilter && !dateToFilter && !searchQuery.trim()}>
+            <X size={14} /> Clear filters
+          </button>
         </div>
+        {dateFilterInvalid && <div role="alert" style={{ color: 'var(--danger)', fontSize: 12, width: '100%' }}>From date must be on or before To date.</div>}
+        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', width: '100%' }}>{dateFilterInvalid ? '0 matching items' : `${filteredEvents.length} matching calendar items`}</div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(280px, 1fr)', gap: 20, alignItems: 'start' }}>
@@ -461,7 +521,13 @@ export const CalendarPage: React.FC = () => {
               <CalIcon size={19} color="var(--primary)" />
               <span>{headingLabel}</span>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <select aria-label="Go to calendar month" value={viewMonth} onChange={(e) => jumpToCalendarPeriod(viewYear, Number(e.target.value))} style={{ width: 125 }}>
+                {MONTH_NAMES.map((month, index) => <option key={month} value={index}>{month}</option>)}
+              </select>
+              <select aria-label="Go to calendar year" value={viewYear} onChange={(e) => jumpToCalendarPeriod(Number(e.target.value), viewMonth)} style={{ width: 90 }}>
+                {calendarYears.map((year) => <option key={year} value={year}>{year}</option>)}
+              </select>
               <button type="button" className="btn" onClick={() => stepPeriod(-1)} aria-label="Previous"><ChevronLeft size={16} /></button>
               <button type="button" className="btn" onClick={() => stepPeriod(1)} aria-label="Next"><ChevronRight size={16} /></button>
             </div>
