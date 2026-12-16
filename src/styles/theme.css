@@ -4118,3 +4118,302 @@ html, body, #root {
   color: var(--text);
   box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
 }
+
+
+/* v5.8.60 — attendance and calendar responsive workspaces */
+.student-attendance-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.student-attendance-calendar-header,
+.student-calendar-day-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.student-calendar-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.student-calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.calendar-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.calendar-dot-present { background: var(--success); }
+.calendar-dot-late { background: var(--warning); }
+.calendar-dot-absent { background: var(--danger); }
+.student-calendar-month-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.student-attendance-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.student-calendar-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+.student-calendar-day {
+  min-width: 0;
+  min-height: 78px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.student-calendar-day:hover { border-color: var(--primary); }
+.student-calendar-day.is-selected {
+  border: 2px solid var(--primary);
+  background: var(--primary-soft);
+  padding: 6px;
+}
+.student-calendar-day.is-today .student-calendar-day-number {
+  color: var(--primary);
+}
+.student-calendar-day-number {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.student-calendar-session-count,
+.student-calendar-no-record {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.student-calendar-dots {
+  display: flex;
+  gap: 4px;
+  margin-top: auto;
+}
+.student-calendar-day-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.student-calendar-day-summary {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+.student-calendar-day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: min(100%, 230px);
+}
+.student-calendar-day-picker label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.student-calendar-day-picker select { flex: 1; min-width: 170px; }
+.student-calendar-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.student-calendar-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+}
+.student-calendar-detail-row > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.student-calendar-detail-row strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.student-calendar-detail-row small {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.student-calendar-empty-state,
+.student-calendar-hint {
+  border: 1px dashed var(--border-strong);
+  border-radius: 9px;
+  padding: 14px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+.student-calendar-hint { margin-top: 2px; }
+
+.faculty-attendance-page .faculty-attendance-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.faculty-attendance-roster-toolbar {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.faculty-attendance-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.faculty-attendance-search input { width: 100%; min-width: 0; }
+.faculty-attendance-roster-toolbar > select {
+  width: auto;
+  flex: 0 1 170px;
+  min-width: 145px;
+}
+.faculty-attendance-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.faculty-attendance-bulk-actions > span {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.faculty-attendance-bulk-actions .btn {
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+}
+.faculty-attendance-status-select {
+  width: auto;
+  min-width: 120px;
+  max-width: 160px;
+}
+
+.academic-calendar-layout { min-width: 0; }
+.academic-calendar-board,
+.academic-calendar-details { min-width: 0; }
+.academic-calendar-month-grid { min-width: 0; }
+.academic-calendar-day { min-width: 0; }
+.attendance-report-tabs { min-width: 0; }
+
+@media (max-width: 768px) {
+  .student-attendance-calendar { gap: 10px; }
+  .student-calendar-month-tools input[type="month"] { min-width: 138px; font-size: 14px !important; }
+  .student-attendance-calendar-grid { gap: 4px; }
+  .student-calendar-day {
+    min-height: 64px;
+    padding: 5px 4px;
+    border-radius: 7px;
+    gap: 3px;
+  }
+  .student-calendar-day.is-selected { padding: 4px 3px; }
+  .student-calendar-day-number { font-size: 12px; }
+  .student-calendar-session-count,
+  .student-calendar-no-record { font-size: 9px; }
+  .student-calendar-detail-row {
+    align-items: flex-start;
+    padding: 9px;
+  }
+  .student-calendar-detail-row .badge { flex-shrink: 0; }
+  .student-calendar-day-panel-heading { align-items: flex-start; }
+  .student-calendar-day-picker { width: 100%; }
+  .student-calendar-day-picker select { flex: 1; }
+  .faculty-attendance-roster-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 11px 12px;
+  }
+  .faculty-attendance-search { flex-basis: auto; min-width: 0; }
+  .faculty-attendance-roster-toolbar > select { width: 100%; max-width: none; flex: 1 1 auto; }
+  .faculty-attendance-bulk-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .faculty-attendance-bulk-actions > span { grid-column: 1 / -1; }
+  .faculty-attendance-bulk-actions .btn { width: 100%; }
+  .faculty-attendance-status-select { min-width: 112px; width: 100%; max-width: 150px; }
+  .academic-calendar-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .academic-calendar-board { padding: 12px !important; }
+  .academic-calendar-board > div:first-child {
+    align-items: flex-start !important;
+    flex-direction: column;
+  }
+  .academic-calendar-board > div:first-child > div:last-child {
+    width: 100%;
+    justify-content: flex-start !important;
+  }
+  .academic-calendar-board > div:first-child select { min-width: 0 !important; flex: 1 1 auto; }
+  .academic-calendar-month-grid { gap: 3px !important; }
+  .academic-calendar-day {
+    height: 68px !important;
+    min-height: 68px !important;
+    max-height: 68px !important;
+    padding: 4px !important;
+  }
+  .academic-calendar-filters > div:first-child {
+    flex-wrap: nowrap !important;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .academic-calendar-filters > div:first-child .btn { flex: 0 0 auto; white-space: nowrap; }
+  .academic-calendar-details { padding: 14px !important; }
+  .attendance-report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .attendance-report-kpis .kpi-card { padding: 12px !important; }
+  .attendance-report-kpis .kpi-value { font-size: 20px !important; }
+  .attendance-report-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    padding-bottom: 7px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .attendance-report-tabs .btn { flex: 0 0 auto; white-space: nowrap; }
+  .attendance-report-filters { padding: 12px !important; }
+}
+@media (max-width: 420px) {
+  .student-calendar-day { min-height: 55px; padding: 4px 3px; }
+  .student-calendar-session-count { font-size: 8px; }
+  .student-calendar-legend { gap: 8px; font-size: 10px; }
+  .attendance-report-kpis { grid-template-columns: minmax(0, 1fr) !important; }
+}
