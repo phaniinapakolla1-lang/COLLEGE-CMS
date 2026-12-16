@@ -585,7 +585,7 @@ export const AttendanceReportsPage: React.FC = () => {
   };
 
   return (
-    <div className="erp-content">
+    <div className="erp-content attendance-reports-page">
       <ToastPopup toast={toast} onClose={() => setToast(null)} />
       <div className="page-header no-print">
         <div>
@@ -622,7 +622,7 @@ export const AttendanceReportsPage: React.FC = () => {
       </div>
 
       {/* On-Screen KPI Grid */}
-      <div className="kpi-grid no-print" style={{ marginBottom: 16 }}>
+      <div className="kpi-grid no-print attendance-report-kpis" style={{ marginBottom: 16 }}>
         <div className="kpi-card">
           <div className="kpi-label">Overall Attendance %</div>
           <div className="kpi-value" style={{ color: (tab === 'monthly' ? monthlyRegister.totals.pct : overall.overallPct) >= 75 ? 'var(--success)' : 'var(--danger)' }}>
@@ -652,7 +652,7 @@ export const AttendanceReportsPage: React.FC = () => {
       </div>
 
       {/* Filters Card */}
-      <div className="card no-print" style={{ marginBottom: 16 }}>
+      <div className="card no-print attendance-report-filters" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5 }}>
             <Filter size={15} /> Report Filters
@@ -808,7 +808,7 @@ export const AttendanceReportsPage: React.FC = () => {
       </div>
 
       {/* Screen Tab Switcher */}
-      <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+      <div className="no-print attendance-report-tabs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <button type="button" className={`btn ${tab === 'bulk_matrix' ? 'btn-primary' : ''}`} onClick={() => setTab('bulk_matrix')}>
           <Table2 size={14} /> Bulk Students View ({bulkMatrix.rows.length})
         </button>
