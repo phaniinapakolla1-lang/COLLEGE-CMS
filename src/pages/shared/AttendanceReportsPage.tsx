@@ -8,6 +8,8 @@ import {
   aggregateByDate,
   aggregateByStudent,
   aggregateBySubject,
+  buildMonthlyAttendanceRegister,
+  MonthlyAttendanceDay,
   AttendanceReportFilters,
   buildBulkStudentMatrix,
   computeOverallAttendanceSummary,
@@ -17,8 +19,26 @@ import {
 } from '../../lib/attendanceReportUtils';
 import { ToastMessage, ToastPopup } from '../../components/ToastPopup';
 
-type ReportTab = 'bulk_matrix' | 'student' | 'class' | 'subject' | 'date';
-type PrintMode = 'complete_register' | 'bulk_individual_slips';
+type ReportTab = 'bulk_matrix' | 'student' | 'class' | 'subject' | 'date' | 'monthly';
+type PrintMode = 'complete_register' | 'bulk_individual_slips' | 'monthly_register';
+
+const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+const formatMonthlyDay = (cell?: MonthlyAttendanceDay): string => {
+  if (!cell || cell.conducted === 0) return '—';
+  if (cell.conducted === 1) {
+    if (cell.od) return 'OD';
+    if (cell.present) return 'P';
+    if (cell.late) return 'L';
+    return 'A';
+  }
+  return [cell.present ? `${cell.present}P` : '', cell.late ? `${cell.late}L` : '', cell.absent ? `${cell.absent}A` : '', cell.od ? `${cell.od}OD` : ''].filter(Boolean).join(' ');
+};
+
+const formatMonthDayHeading = (year: number, month: number, day: number): string => {
+  const date = new Date(year, month - 1, day);
+  return `${day} ${date.toLocaleDateString(undefined, { weekday: 'short' })}`;
+};
 
 const DEMO_FACTS: RawAttendanceFact[] = [
   {
@@ -92,6 +112,8 @@ export const AttendanceReportsPage: React.FC = () => {
   const [tab, setTab] = useState<ReportTab>('bulk_matrix');
   const [eligibilityBand, setEligibilityBand] = useState<'all' | 'eligible' | 'condonation' | 'detained'>('all');
   const [printMode, setPrintMode] = useState<PrintMode>('complete_register');
+  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [loading, setLoading] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -113,15 +135,24 @@ export const AttendanceReportsPage: React.FC = () => {
     try {
       const [brand, sessRes, recRes, profRes, spRes] = await Promise.all([
         fetchCachedErpBranding(),
-        supabase
-          .from('attendance_sessions')
-          .select('id, session_date, slot_number, status, teaching_assignments(id, class_section_id, subject_id, class_sections(name, section_code, college_codes(code, numeric_code), programs(departments(id, code, name))), subjects(code, name, subject_type))')
-          .order('session_date', { ascending: false })
-          .limit(2000),
-        supabase
-          .from('attendance_records')
-          .select('session_id, student_id, status')
-          .limit(20000),
+        fetchAllRows((from, to) =>
+          supabase
+            .from('attendance_sessions')
+            .select('id, session_date, slot_number, status, teaching_assignments(id, class_section_id, subject_id, class_sections(name, section_code, college_codes(code, numeric_code), programs(departments(id, code, name))), subjects(code, name, subject_type))')
+            .order('session_date', { ascending: false })
+            .range(from, to),
+          1000,
+          100
+        ),
+        fetchAllRows((from, to) =>
+          supabase
+            .from('attendance_records')
+            .select('session_id, student_id, status')
+            .order('id', { ascending: true })
+            .range(from, to),
+          1000,
+          100
+        ),
         fetchAllRows((from, to) =>
           supabase
             .from('profiles')
@@ -175,7 +206,7 @@ export const AttendanceReportsPage: React.FC = () => {
           student_name: `${nameMap[rec.student_id] || 'Student'}${spMap[rec.student_id]?.academic_status === 'discontinued' ? ' (TC)' : ''}`,
           roll_no: spMap[rec.student_id]?.permanent_htn || spMap[rec.student_id]?.roll_no || '—',
           permanent_htn: spMap[rec.student_id]?.permanent_htn || '',
-          status: rec.status === 'present' ? 'present' : rec.status === 'late' ? 'late' : 'absent',
+          status: rec.status === 'od' ? 'od' : rec.status === 'present' ? 'present' : rec.status === 'late' ? 'late' : 'absent',
         });
       }
       setFacts(assembled);
@@ -281,6 +312,44 @@ export const AttendanceReportsPage: React.FC = () => {
   const dateRows = useMemo(() => aggregateByDate(filteredFacts), [filteredFacts]);
   const overall = useMemo(() => computeOverallAttendanceSummary(filteredFacts), [filteredFacts]);
 
+  const monthStart = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
+  const monthEnd = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${new Date(selectedYear, selectedMonth, 0).getDate()}`;
+  const monthlyFilteredFacts = useMemo(
+    () => filterAttendanceFacts(facts, { ...filters, fromDate: monthStart, toDate: monthEnd }),
+    [facts, filters.departmentId, filters.classSectionId, filters.subjectId, filters.studentQuery, monthStart, monthEnd]
+  );
+  const monthlyBaseRegister = useMemo(
+    () => buildMonthlyAttendanceRegister(monthlyFilteredFacts, selectedYear, selectedMonth),
+    [monthlyFilteredFacts, selectedYear, selectedMonth]
+  );
+  const monthlyFactsForDisplay = useMemo(() => {
+    if (!filters.onlyShortage) return monthlyFilteredFacts;
+    const shortageIds = new Set(monthlyBaseRegister.rows.filter((row) => row.shortage).map((row) => row.student_id));
+    return monthlyFilteredFacts.filter((fact) => shortageIds.has(fact.student_id));
+  }, [monthlyFilteredFacts, monthlyBaseRegister, filters.onlyShortage]);
+  const monthlyRegister = useMemo(
+    () => buildMonthlyAttendanceRegister(monthlyFactsForDisplay, selectedYear, selectedMonth),
+    [monthlyFactsForDisplay, selectedYear, selectedMonth]
+  );
+  const availableYears = useMemo(() => {
+    const years = new Set<number>([new Date().getFullYear()]);
+    for (const fact of facts) {
+      const year = Number(fact.session_date.slice(0, 4));
+      if (Number.isInteger(year) && year > 1900) years.add(year);
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [facts]);
+  const monthlyFilterSummary = [
+    filters.departmentId && filters.departmentId !== 'all'
+      ? `Dept: ${departmentOptions.find(([id]) => id === filters.departmentId)?.[1] || ''}`
+      : 'All Departments',
+    filters.classSectionId !== 'all' ? `Class: ${classOptions.find(([id]) => id === filters.classSectionId)?.[1] || ''}` : 'All Classes',
+    filters.subjectId !== 'all' ? `Subject: ${subjectOptions.find(([id]) => id === filters.subjectId)?.[1] || ''}` : 'All Subjects',
+    filters.studentQuery.trim() ? `Search: "${filters.studentQuery.trim()}"` : '',
+    `Month: ${MONTH_LABELS[selectedMonth - 1]} ${selectedYear}`,
+    filters.onlyShortage ? 'Monthly shortage (<75%) only' : '',
+  ].filter(Boolean).join(' · ');
+
   const subjectAvgMap = useMemo(
     () => Object.fromEntries(subjectRows.map((s) => [s.subject_id, s.avg_pct])),
     [subjectRows]
@@ -306,7 +375,34 @@ export const AttendanceReportsPage: React.FC = () => {
     setTimeout(() => window.print(), 60);
   };
 
+  const applyDailyDate = (offsetDays = 0) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
+    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    setTab('date');
+    setFilters((current) => ({ ...current, fromDate: dateKey, toDate: dateKey }));
+  };
+
   const getCurrentExportPayload = (): { title: string; fileStem: string; headers: string[]; rows: Array<Array<string | number>> } => {
+    if (tab === 'monthly') {
+      const headers = [
+        'Roll No', 'Permanent HTN', 'Student Name', 'Class / Section',
+        ...monthlyRegister.days.map((day) => formatMonthDayHeading(selectedYear, selectedMonth, day)),
+        'Sessions', 'Present', 'Late', 'Absent', 'OD', 'Attendance %',
+      ];
+      const rows = monthlyRegister.rows.map((row) => [
+        row.roll_no, row.permanent_htn || '—', row.student_name, row.class_label,
+        ...monthlyRegister.days.map((day) => formatMonthlyDay(row.days[day])),
+        row.conducted, row.present, row.late, row.absent, row.od, `${row.pct}%`,
+      ]);
+      rows.push([
+        'OVERALL', '—', `${monthlyRegister.totals.studentCount} Students`, 'Selected filters',
+        ...monthlyRegister.days.map((day) => formatMonthlyDay(monthlyRegister.dayTotals[day])),
+        monthlyRegister.totals.conducted, monthlyRegister.totals.present, monthlyRegister.totals.late,
+        monthlyRegister.totals.absent, monthlyRegister.totals.od, `${monthlyRegister.totals.pct}%`,
+      ]);
+      return { title: `${MONTH_LABELS[selectedMonth - 1]} ${selectedYear} Monthly Attendance Register`, fileStem: `attendance-register-${selectedYear}-${String(selectedMonth).padStart(2, '0')}`, headers, rows };
+    }
     if (tab === 'bulk_matrix') {
       return {
         title: 'Bulk Student-Wise Subject & Overall Attendance Matrix',
@@ -436,7 +532,7 @@ export const AttendanceReportsPage: React.FC = () => {
 
   const handleExportXlsx = async () => {
     const payload = getCurrentExportPayload();
-    if (filteredFacts.length === 0) {
+    if ((tab === 'monthly' ? monthlyRegister.rows.length : filteredFacts.length) === 0) {
       setToast({ type: 'error', text: 'No attendance rows to export for the current filters.' });
       return;
     }
@@ -446,8 +542,10 @@ export const AttendanceReportsPage: React.FC = () => {
         fileName: `${payload.fileStem}.xlsx`,
         collegeName,
         reportTitle: payload.title,
-        filterSummary,
-        overallSummary: overallSummaryLine,
+        filterSummary: tab === 'monthly' ? monthlyFilterSummary : filterSummary,
+        overallSummary: tab === 'monthly'
+          ? `Monthly Attendance: ${monthlyRegister.totals.pct}% · ${monthlyRegister.totals.present} Present · ${monthlyRegister.totals.late} Late · ${monthlyRegister.totals.absent} Absent · ${monthlyRegister.totals.od} OD · ${monthlyRegister.totals.studentCount} Students`
+          : overallSummaryLine,
         headers: payload.headers,
         rows: payload.rows,
       });
@@ -461,7 +559,7 @@ export const AttendanceReportsPage: React.FC = () => {
 
   const handleExportCsv = () => {
     const payload = getCurrentExportPayload();
-    if (filteredFacts.length === 0) {
+    if ((tab === 'monthly' ? monthlyRegister.rows.length : filteredFacts.length) === 0) {
       setToast({ type: 'error', text: 'No attendance rows to export for the current filters.' });
       return;
     }
