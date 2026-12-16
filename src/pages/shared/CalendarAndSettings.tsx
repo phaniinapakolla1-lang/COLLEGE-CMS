@@ -418,7 +418,7 @@ export const CalendarPage: React.FC = () => {
       : `${MONTH_NAMES[viewMonth]} ${viewYear}`;
 
   return (
-    <div className="erp-content">
+    <div className="erp-content academic-calendar-page">
       <div className="page-header">
         <div>
           <h1 className="page-title">Interactive Academic Calendar</h1>
@@ -469,7 +469,7 @@ export const CalendarPage: React.FC = () => {
       )}
 
       {/* Filter bar */}
-      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 16 }}>
+      <div className="card academic-calendar-filters" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {([
             ['all', 'All'],
@@ -513,9 +513,9 @@ export const CalendarPage: React.FC = () => {
         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', width: '100%' }}>{dateFilterInvalid ? '0 matching items' : `${filteredEvents.length} matching calendar items`}</div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(280px, 1fr)', gap: 20, alignItems: 'start' }}>
+      <div className="academic-calendar-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(280px, 1fr)', gap: 20, alignItems: 'start' }}>
         {/* Left: Calendar View */}
-        <div className="card" style={{ boxShadow: '0 10px 28px rgba(15, 23, 42, 0.09)', padding: 20 }}>
+        <div className="card academic-calendar-board" style={{ boxShadow: '0 10px 28px rgba(15, 23, 42, 0.09)', padding: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 18 }}>
               <CalIcon size={19} color="var(--primary)" />
@@ -621,7 +621,7 @@ export const CalendarPage: React.FC = () => {
               })}
             </div>
           ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, width: '100%' }}>
+          <div className="academic-calendar-month-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, width: '100%' }}>
             {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
               <div key={`empty-${idx}`} style={{ height: 86, minHeight: 86, maxHeight: 86, minWidth: 0 }} />
             ))}
@@ -635,6 +635,7 @@ export const CalendarPage: React.FC = () => {
                 <button
                   key={iso}
                   type="button"
+                  className="academic-calendar-day"
                   title={dayEvents.map((e) => e.title).join(' | ') || iso}
                   onClick={() => { setSelectedDate(iso); setEndDate(iso); }}
                   style={{
@@ -693,7 +694,7 @@ export const CalendarPage: React.FC = () => {
         </div>
 
         {/* Right: Selected Date Details & Add/Edit Event Form */}
-        <div className="card" style={{ boxShadow: '0 10px 28px rgba(15, 23, 42, 0.09)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="card academic-calendar-details" style={{ boxShadow: '0 10px 28px rgba(15, 23, 42, 0.09)', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <span className="badge badge-primary">{editingId ? 'Editing Event' : 'Selected Date'}</span>
