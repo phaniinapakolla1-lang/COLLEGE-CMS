@@ -8,6 +8,7 @@ import { getDynamicSemesterNumbers } from '../../lib/hallTicketUtils';
 import { AdminBatchesAndPassoutPanel } from './AdminBatchesAndPassoutPanel';
 import { AdminSectionsWorkspace } from './AdminSectionsWorkspace';
 import { AdminFacultyAssignmentsWorkspace } from './AdminFacultyAssignmentsWorkspace';
+import { PromotionGovernancePanel } from '../../components/PromotionGovernancePanel';
 
 
 export const AdminAcademicSetupPage: React.FC = () => {
@@ -3547,66 +3548,75 @@ export const AdminAcademicSetupPage: React.FC = () => {
             </table></div>
           </div>
           )}
-          {!demo && promoSections.length >= 2 && (
+          {!demo && (
             <div className="card">
-              <h2 style={{ fontSize: 15.5, margin: '0 0 8px' }}>Cohort Semester Promotion (Preserve History)</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0 }}>Promote all active students from a previous class/semester into the next class/section while keeping old enrollment records intact.</p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr auto', gap: 12, alignItems: 'end' }}>
-                <div>
-                  <label style={{ fontSize: 12, fontWeight: 600 }}>Source Class / Section</label>
-                  <select value={promoSourceSec} onChange={(e) => setPromoSourceSec(e.target.value)}>
-                    {promoSections.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                  </select>
+              <h2 style={{ fontSize: 15.5, margin: '0 0 8px' }}>Promote students to the next semester</h2>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0 }}>
+                Move eligible active students into a higher-semester section. Previous enrollments and academic history remain saved.
+              </p>
+              {promoSections.length >= 2 ? (
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr auto', gap: 12, alignItems: 'end' }}>
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 600 }}>Current section</label>
+                    <select value={promoSourceSec} onChange={(e) => setPromoSourceSec(e.target.value)}>
+                      {promoSections.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 600 }}>Move students to</label>
+                    <select value={promoTargetSec} onChange={(e) => setPromoTargetSec(e.target.value)}>
+                      {promoSections.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={async () => {
+                      if (!promoSourceSec || !promoTargetSec || promoSourceSec === promoTargetSec) {
+                        setNotice('Select two different class sections to promote.');
+                        return;
+                      }
+                      const source = classSections.find((section) => section.id === promoSourceSec);
+                      const target = classSections.find((section) => section.id === promoTargetSec);
+                      if (!source || !target) {
+                        setNotice('The selected source or target section is no longer available. Refresh Academic Setup and try again.');
+                        return;
+                      }
+                      if (source.program_id !== target.program_id) {
+                        setNotice('Promotion must stay within the same programme. Use the student transfer workflow for programme changes.');
+                        return;
+                      }
+                      if (source.semester_number == null || target.semester_number == null || target.semester_number <= source.semester_number) {
+                        setNotice('Choose a target section in a higher semester.');
+                        return;
+                      }
+                      if (!window.confirm('Promote eligible active students to the higher-semester section? Previous enrolments and academic history will be preserved. Discontinued and passed-out students will be skipped.')) return;
+                      const { data: promoRes, error: promoErr } = await supabase.rpc('admin_promote_section_students', {
+                        p_from_section_id: promoSourceSec,
+                        p_to_section_id: promoTargetSec,
+                        p_detained_student_ids: [],
+                      });
+                      if (promoErr) {
+                        setNotice(`Promotion failed: ${promoErr.message}`);
+                      } else {
+                        const result = promoRes as any;
+                        const cnt = Number(result?.promoted_count || 0);
+                        const detained = Number(result?.detained_count || 0);
+                        const skipped = Number(result?.skipped_count || 0);
+                        setNotice(`Promotion completed: ${cnt} promoted, ${detained} detained, ${skipped} skipped (discontinued/passed out).`);
+                        await loadAllLive();
+                      }
+                    }}
+                  >
+                    Promote students
+                  </button>
                 </div>
-                <div>
-                  <label style={{ fontSize: 12, fontWeight: 600 }}>Target Class / Section</label>
-                  <select value={promoTargetSec} onChange={(e) => setPromoTargetSec(e.target.value)}>
-                    {promoSections.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                  </select>
+              ) : (
+                <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '8px 0' }}>
+                  Create at least two active class sections to enable cohort promotion.
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={async () => {
-                    if (!promoSourceSec || !promoTargetSec || promoSourceSec === promoTargetSec) {
-                      setNotice('Select two different class sections to promote.');
-                      return;
-                    }
-                    const source = classSections.find((section) => section.id === promoSourceSec);
-                    const target = classSections.find((section) => section.id === promoTargetSec);
-                    if (!source || !target) {
-                      setNotice('The selected source or target section is no longer available. Refresh Academic Setup and try again.');
-                      return;
-                    }
-                    if (source.program_id !== target.program_id) {
-                      setNotice('Promotion must stay within the same programme. Use the student transfer workflow for programme changes.');
-                      return;
-                    }
-                    if (source.semester_number == null || target.semester_number == null || target.semester_number <= source.semester_number) {
-                      setNotice('Choose a target section in a higher semester.');
-                      return;
-                    }
-                    if (!window.confirm('Promote eligible active students to the higher-semester section? Previous enrolments and academic history will be preserved. Discontinued and passed-out students will be skipped.')) return;
-                    const { data: promoRes, error: promoErr } = await supabase.rpc('admin_promote_section_students', {
-                      p_from_section_id: promoSourceSec,
-                      p_to_section_id: promoTargetSec,
-                      p_detained_student_ids: [],
-                    });
-                    if (promoErr) {
-                      setNotice(`Promotion failed: ${promoErr.message}`);
-                    } else {
-                      const result = promoRes as any;
-                      const cnt = Number(result?.promoted_count || 0);
-                      const detained = Number(result?.detained_count || 0);
-                      const skipped = Number(result?.skipped_count || 0);
-                      setNotice(`Promotion completed: ${cnt} promoted, ${detained} detained, ${skipped} skipped (discontinued/passed out).`);
-                      await loadAllLive();
-                    }
-                  }}
-                >
-                  Promote Cohort
-                </button>
-              </div>
+              )}
+              <PromotionGovernancePanel mode="admin" sectionId={promoSourceSec || undefined} />
             </div>
           )}
         </div>
