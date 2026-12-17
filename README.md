@@ -1,41 +1,71 @@
-# College ERP v5.8.58
+# College ERP
 
-Role-based academic operations platform built with React, TypeScript, Vite and Supabase.
+**Application version metadata:** 5.8.58  
+**Stack:** React 18 · TypeScript · Vite · Supabase  
+**Audit/documentation snapshot:** 17 December 2026
 
-## Roles
-Admin · HOD · Faculty · Student · Exam Controller
+A role-based academic operations system for college setup, admission, student lifecycle, academic delivery, attendance, assignments, evaluation, examinations, results, requests, communication and oversight.
 
-## Documentation
-- [Major Project Report v5.6.1](docs/MAJOR_PROJECT_REPORT_v5.6.1.md)
-- [Complete project documentation](docs/PROJECT_DOCUMENTATION.md)
-- [User guide](docs/USER_GUIDE.md)
-- [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
-- [Database and migrations](docs/DATABASE_AND_MIGRATIONS.md)
-- [Local setup, testing and release](docs/LOCAL_SETUP_TESTING_RELEASE.md)
-- [Project presentation](docs/PROJECT_PRESENTATION.md)
-- [Release notes v5.6.1](RELEASE_NOTES_v5.6.1.md)
-- [Release notes v5.6.0](RELEASE_NOTES_v5.6.0.md)
-- [Local release checklist](LOCAL_RELEASE_CHECKLIST_v5.6.0.md)
+## User roles
+
+- Admin
+- HOD
+- Faculty
+- Student
+- Exam Controller
+- Onboarding Staff
+
+## Current canonical documentation
+
+These documents were prepared from the current main-branch source and a read-only live Supabase schema inspection on 17 December 2026.
+
+1. [Complete ERP Operations & User Manual](docs/ERP_COMPLETE_OPERATIONS_MANUAL_2026-12-17.md) — the full operating lifecycle, every current module, roles, cards, filters, buttons, attendance, assignment submission, evaluation, exams, Hall Tickets, prints and exports.
+2. [Source Code & UI Inventory](docs/ERP_SOURCE_CODE_AND_UI_INVENTORY_2026-12-17.md) — all 93 tracked files, route/role matrix, component inventory, UI controls, utility functions and database touchpoints.
+3. [Live Database, Security & Data Model Audit](docs/ERP_DATABASE_SECURITY_AND_DATA_MODEL_AUDIT_2026-12-17.md) — all 55 public tables, 8 views, 7 enums, function/RLS/trigger counts, key relationships, attendance calculation discrepancy and security findings.
+4. [Audit Findings & Recommendations](docs/ERP_AUDIT_FINDINGS_AND_RECOMMENDATIONS_2026-12-17.md) — end-to-end process maps, target operating model, role responsibilities, priority improvements and institutional decisions required.
+
+## Supporting project records
+
+- [Project handover](docs/CHATGPT_NEW_CHAT_HANDOVER_2026-12-17.md)
+- [Project documentation (historical release snapshot)](docs/PROJECT_DOCUMENTATION.md)
+- [User guide (historical snapshot)](docs/USER_GUIDE.md)
+- [Technical architecture (historical snapshot)](docs/TECHNICAL_ARCHITECTURE.md)
+- [Database and migrations notes (historical snapshot)](docs/DATABASE_AND_MIGRATIONS.md)
+- [Local setup and release notes](docs/LOCAL_SETUP_TESTING_RELEASE.md)
+- [Changelog](CHANGELOG.md)
+- [Phase 1/2 final inspection report](PHASE_1_PHASE_2_FINAL_INSPECTION_REPORT.md)
+- [Phase 2 implementation status](PHASE_2_IMPLEMENTATION_STATUS.md)
+- [Release verification v5.8.58](RELEASE_VERIFICATION_v5.8.58.md)
+
+Older reports and handover documents are retained for history. They should not override the dated 17 December 2026 manuals and live database audit above.
 
 ## Quick start
-Requirements: Node.js 22+ and npm.
 
-```bash
-# Copy .env.example to .env and set the Supabase URL and anon key
+**Requirements:** Node.js 22 or later and npm.
+
+~~~bash
+# Copy .env.example to .env and set the public Supabase URL and anon key
 npm install
-npm test
-npm run build
 npm run dev
-```
+~~~
 
-On Windows, copy `.env.example` to `.env` manually. Only public Supabase URL and anon key belong in frontend variables. Never put a service-role key in a `VITE_` variable or commit `.env`.
+To create a production bundle after installing dependencies:
 
-## Important release notes
-- Calendar timetable entries are derived from current `weekly_schedule_slots` and projected for six months; they are not individually stored occurrences.
-- No historical timetable/calendar archive or backup is implemented or required.
-- Published assignment due dates are derived into the calendar.
-- Scheduled assignment reminders require manual review/application of `supabase/migrations/048_assignment_reminder_scheduler.sql` and Supabase `pg_cron`.
-- Admin exports are CSV (Excel-compatible), not native `.xlsx`.
-- Google Drive exports contain file metadata and URLs, not Drive file contents.
-- No live database migration, live Supabase test, browser walkthrough or deployment was performed for this handover.
-- Run `npm run build` locally before deployment.
+~~~bash
+npm run build
+~~~
+
+Only public Supabase URL and anon key belong in frontend variables. Never put a Supabase service-role key in a VITE_ variable or commit a local .env file.
+
+### Current source-tree caveats
+
+- The current tracked tree does not contain a tests directory, although package.json defines a test script that references tests/*.test.mjs. Review/restore the intended test source before treating that command as usable.
+- The current tracked tree does not contain a supabase/migrations directory. The live database has migration metadata; reconcile and check in the exact source migration chain before attempting schema changes.
+- The Admin Oversight screen exports selected datasets; it is not a complete database/Auth/storage backup and restore system.
+- The fee page stores an external fee portal URL; it does not implement an internal fee ledger or payment processing.
+- Timetable entries are recurring weekly slots projected into dates; a complete dated historical timetable snapshot is not currently evidenced.
+- Deployment instructions/configuration require reconciliation before deploying. In particular, confirm the actual Cloudflare Pages/Worker target and Node version before invoking a deploy script.
+
+## Audit boundary
+
+The 17 December 2026 documentation audit was read-only. No tests, build, browser walk-through, migration, production database write or deployment were performed. The audit findings are not a production certification.
