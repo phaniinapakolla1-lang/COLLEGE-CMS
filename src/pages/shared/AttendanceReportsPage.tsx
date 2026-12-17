@@ -301,7 +301,7 @@ export const AttendanceReportsPage: React.FC = () => {
       const shortageIds = new Set(
         aggregateByStudent(scoped, true, lateCountsAsPresent).map((r) => r.scope_key)
       );
-      scoped = scoped.filter((f) => shortageIds.has(f.student_id));
+      scoped = scoped.filter((f) => shortageIds.has(attendanceScopeKey(f)));
     }
     if (eligibilityBand === 'eligible') {
       scoped = scoped.filter((f) => eligibilityBands.eligibleIds.has(attendanceScopeKey(f)));
@@ -452,7 +452,7 @@ export const AttendanceReportsPage: React.FC = () => {
             r.class_label,
             ...bulkMatrix.subjects.map((s) => {
               const st = r.subjectStats[s.subject_id];
-              return st ? `${st.pct}% (${st.present + st.late}/${st.conducted})` : '—';
+              return st ? `${st.pct}% (${st.present + st.od + (lateCountsAsPresent ? st.late : 0)}/${st.conducted})` : '—';
             }),
             r.totalConducted,
             `${r.totalPresent}/${r.totalLate}/${r.totalAbsent}/${r.totalOD}`,
@@ -531,6 +531,7 @@ export const AttendanceReportsPage: React.FC = () => {
             r.present,
             r.late,
             r.absent,
+            r.od,
             `${r.avg_pct}%`,
           ]),
           ['OVERALL', `${subjectRows.length} Subjects`, 'ALL', overall.uniqueSessions, overall.totalPresent, overall.totalLate, overall.totalAbsent, overall.totalOD, `${overall.overallPct}%`],
