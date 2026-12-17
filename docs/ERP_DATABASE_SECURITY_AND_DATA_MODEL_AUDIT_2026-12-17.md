@@ -258,6 +258,19 @@ This is the live schema list observed during the audit. TypeScript application t
 - All 8 public views use security_invoker=true.
 - The schema contains additional trigger guards beyond RLS.
 
+### Admin Assignment Analytics read path
+
+The new Admin Assignment Analytics screen uses the existing assignment/reporting tables. The inspected live RLS helper definitions support this Admin read path:
+
+- assignments SELECT policy calls app_private.can_read_assignment(teaching_assignment_id, state). The helper returns true for an approved profile whose role is Admin.
+- submissions SELECT policy calls app_private.can_read_submission_row(student_id, assignment_id). The helper returns true for an approved Admin.
+- submission_versions SELECT policy calls app_private.can_read_submission_id(submission_id), which delegates to the submission-row helper; an approved Admin therefore passes.
+- evaluations SELECT policy calls app_private.can_read_evaluation(submission_id, status, published_at). The helper returns true for an approved Admin.
+
+The page also reads the related section enrollment roster and the student/faculty profiles through the authenticated Admin session. It performs no data writes. The route is also guarded as Admin-only in the frontend; RLS remains the backend enforcement.
+
+**No database migration or additional RLS policy was required for the reporting module.** Preserve the current read-only nature. Do not add Admin mutation rights to faculty submissions/evaluations merely to support reporting.
+
 ### Why this does not prove the whole backend is secure
 
 Postgres privileges are independent from RLS. A SECURITY DEFINER function can run with its owner's privileges and may access/change data even when direct table policies are strict. Therefore every RPC must be reviewed for:
