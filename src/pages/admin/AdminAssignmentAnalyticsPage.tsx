@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Download, Eye, Filter, Printer, RefreshCw, Search, Users, ClipboardList, CheckCircle2, Award, X } from 'lucide-react';
+import { Download, Eye, Filter, Printer, RefreshCw, Search, Users, ClipboardList, CheckCircle2, Award, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { exportToCsv, fetchAllRows, isDemoProfile, supabase } from '../../lib/supabase';
 import { normalizeRows as toRows, uniqueNonEmptyStrings as uniqueIds, chunkValues as chunk } from '../../lib/assignmentAnalyticsUtils';
