@@ -1,3 +1,9 @@
+## Unreleased — Assignment Analytics Data Loader
+- Normalized PostgREST array/object relation responses before deriving faculty and section IDs.
+- Replaced unguarded array chunking with a defensive helper that does not call `slice()` on untrusted API values.
+- Added phase-specific load diagnostics and regression tests for array, object, null and malformed response shapes.
+- Documented the fix in `docs/ASSIGNMENT_ANALYTICS_DATA_LOADING_FIX_2026-12-17.md`.
+
 ## Unreleased — Attendance Mapping & Calculation Corrections
 - Aligned Admin and Student attendance percentages with the live `late_counts_as_present` setting; calculate overall percentages from summed counts rather than rounded subject percentages.
 - Separated OD from Present in attendance screens, reports, CSV/Excel exports and print layouts while retaining OD's attendance credit.
