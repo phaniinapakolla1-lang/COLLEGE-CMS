@@ -1,3 +1,12 @@
+## Unreleased — Attendance Mapping & Calculation Corrections
+- Aligned Admin and Student attendance percentages with the live `late_counts_as_present` setting; calculate overall percentages from summed counts rather than rounded subject percentages.
+- Separated OD from Present in attendance screens, reports, CSV/Excel exports and print layouts while retaining OD's attendance credit.
+- Scoped student attendance rows, monthly registers, shortage filters and React keys by both student and historical class section.
+- Kept Roll Number and Permanent HTN in separate fields and surfaced failures in the attendance profile/settings reads.
+- Added five Node 22 regression tests and a GitHub Actions validation workflow.
+- Fixed nullable evaluation handling in Admin Assignment Analytics found by the new TypeScript build.
+- Added `docs/ATTENDANCE_MAPPING_AND_CALCULATION_FIX_2026-12-17.md`; the unused historical attendance view remains a database reconciliation item and was not changed live.
+
 ## Unreleased — Admin Assignment Analytics
 - Added an Admin-only, institution-wide Assignment Analytics module at /admin/assignments.
 - Added all-subject filters for department, programme, batch, semester, subject, faculty and assignment state.
