@@ -39,7 +39,7 @@ function relationRows(value: any): AnyRow[] {
   return value && typeof value === 'object' ? [value] : [];
 }
 function dateOnly(value: any): string {
-  return value ? String(value).slice(0, 10) : '';
+  return value ? String(value).substring(0, 10) : '';
 }
 function pct(n: number, d: number): number | null {
   return d > 0 ? Math.round((n / d) * 1000) / 10 : null;
@@ -60,9 +60,31 @@ function displayDateTime(value: string): string {
 function labelCase(value: string): string {
   return (value || 'Unknown').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
-function chunk<T>(values: T[], size: number): T[][] {
+function toRows<T = AnyRow>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === 'object') return [value as T];
+  return [];
+}
+
+function uniqueIds(values: unknown[]): string[] {
+  const result = new Set<string>();
+  values.forEach((value) => {
+    if (typeof value === 'string' && value.trim()) result.add(value);
+  });
+  return Array.from(result);
+}
+
+/** Chunk values without calling slice on data supplied by an API response. */
+function chunk<T>(values: unknown, size: number): T[][] {
+  const source = toRows<T>(values);
+  const chunkSize = Number.isFinite(size) && size > 0 ? Math.floor(size) : 150;
   const result: T[][] = [];
-  for (let i = 0; i < values.length; i += size) result.push(values.slice(i, i + size));
+  for (let i = 0; i < source.length; i += chunkSize) {
+    const group: T[] = [];
+    const end = Math.min(i + chunkSize, source.length);
+    for (let index = i; index < end; index += 1) group.push(source[index]);
+    result.push(group);
+  }
   return result;
 }
 
@@ -222,6 +244,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
     const load = async () => {
       setLoading(true);
       setError('');
+      let loadStage = 'assignment query';
       try {
         const assignmentsResult = await fetchAllRows<AnyRow>((from, to) =>
           supabase.from('assignments').select(
@@ -229,16 +252,18 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           ).order('created_at', { ascending: false }).range(from, to), 1000, 100
         );
         if (assignmentsResult.error) throw assignmentsResult.error;
-        const assignments = assignmentsResult.data;
+        const assignments = toRows<AnyRow>(assignmentsResult.data);
         if (!assignments.length) {
           if (!cancelled) setReports([]);
           return;
         }
 
-        const sectionIds = Array.from(new Set(assignments.map((a) => a.teaching_assignments?.class_section_id).filter(Boolean)));
-        const profileIds = Array.from(new Set(assignments.flatMap((a) => [a.created_by, a.teaching_assignments?.faculty_id]).filter(Boolean)));
-        const assignmentIds = assignments.map((a) => a.id);
+        loadStage = 'collect assignment, faculty and section IDs';
+        const sectionIds = uniqueIds(assignments.map((a) => firstRelation(a.teaching_assignments)?.class_section_id));
+        const profileIds = uniqueIds(assignments.flatMap((a) => [a.created_by, firstRelation(a.teaching_assignments)?.faculty_id]));
+        const assignmentIds = uniqueIds(assignments.map((a) => a.id));
 
+        loadStage = 'load faculty profiles, historical enrollments and submissions';
         const [profileGroups, enrollmentGroups, submissionGroups] = await Promise.all([
           Promise.all(chunk(profileIds, 150).map((ids) => fetchAllRows<AnyRow>((from, to) =>
             supabase.from('profiles').select('id,full_name,email').in('id', ids).order('full_name').range(from, to), 1000, 20
@@ -256,16 +281,20 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
         const failed = profileGroups.concat(enrollmentGroups, submissionGroups).find((result) => result.error);
         if (failed) throw failed.error;
 
-        const profiles = profileGroups.flatMap((result) => result.data);
-        const enrollments = enrollmentGroups.flatMap((result) => result.data);
-        const submissions = submissionGroups.flatMap((result) => result.data);
+        loadStage = 'normalize supporting records';
+        const profiles = profileGroups.flatMap((result) => toRows<AnyRow>(result.data));
+        const enrollments = enrollmentGroups.flatMap((result) => toRows<AnyRow>(result.data));
+        const submissions = submissionGroups.flatMap((result) => toRows<AnyRow>(result.data));
+        loadStage = 'map assignment and student records';
         const mapped = makeReports(assignments, profiles, enrollments, submissions);
         if (!cancelled) {
           setReports(mapped);
           setSelectedAssignmentId((current) => mapped.some((item) => item.id === current) ? current : mapped[0]?.id || '');
         }
       } catch (err: any) {
-        if (!cancelled) setError(err?.message || 'Could not load institution-wide assignment records.');
+        const message = err?.message || String(err) || 'Could not load institution-wide assignment records.';
+        console.error('[Assignment Analytics] Load failed during: ' + loadStage, err);
+        if (!cancelled) setError(loadStage + ': ' + message);
       } finally {
         if (!cancelled) setLoading(false);
       }
