@@ -61,7 +61,8 @@ function chunk<T>(values: T[], size: number): T[][] {
 }
 
 function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: AnyRow[], submissions: AnyRow[]): AssignmentReport[] {
-  const profileMap = new Map(profiles.map((p) => [p.id, p]));
+  const profileMap = new Map<string, AnyRow>();
+  profiles.forEach((profile) => profileMap.set(profile.id, profile));
   const enrollmentMap = new Map<string, AnyRow[]>();
   const submissionMap = new Map<string, AnyRow[]>();
 
@@ -106,7 +107,8 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
     }
 
     const assignmentSubmissions = submissionMap.get(assignment.id) || [];
-    const submissionByStudent = new Map(assignmentSubmissions.map((s) => [s.student_id, s]));
+    const submissionByStudent = new Map<string, AnyRow>();
+    assignmentSubmissions.forEach((submission) => submissionByStudent.set(submission.student_id, submission));
     const participantIds = new Set<string>(Array.from(eligible.keys()).concat(assignmentSubmissions.map((s) => s.student_id)));
     const maxMarks = Math.max(0, Number(assignment.max_marks) || 0);
 
@@ -242,7 +244,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           ))),
         ]);
         if (cancelled) return;
-        const failed = profileGroups.concat(enrollmentGroups, submissionGroups).find((result: AnyRow) => result.error);
+        const failed = profileGroups.concat(enrollmentGroups, submissionGroups).find((result) => result.error);
         if (failed) throw failed.error;
 
         const profiles = profileGroups.flatMap((result) => result.data);
