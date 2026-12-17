@@ -32,6 +32,12 @@ function firstRelation(value: any): any {
   if (!value) return null;
   return Array.isArray(value) ? value[0] || null : value;
 }
+
+/** PostgREST embeds can be arrays or a single object depending on relationship cardinality. */
+function relationRows(value: any): AnyRow[] {
+  if (Array.isArray(value)) return [...value];
+  return value && typeof value === 'object' ? [value] : [];
+}
 function dateOnly(value: any): string {
   return value ? String(value).slice(0, 10) : '';
 }
@@ -118,9 +124,9 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
       const submission = submissionByStudent.get(studentId);
       const studentProfile = firstRelation((submission?.profiles || enrollment?.profiles)?.student_profiles);
       const person = submission?.profiles || enrollment?.profiles || {};
-      const versions = (submission?.submission_versions || []).slice().sort((a: AnyRow, b: AnyRow) => b.version_no - a.version_no);
+      const versions = relationRows(submission?.submission_versions).sort((a: AnyRow, b: AnyRow) => b.version_no - a.version_no);
       const latest = versions[0] || null;
-      const evaluations = (submission?.evaluations || []).slice().sort((a: AnyRow, b: AnyRow) =>
+      const evaluations = relationRows(submission?.evaluations).sort((a: AnyRow, b: AnyRow) =>
         new Date(b.evaluated_at || b.published_at || 0).getTime() - new Date(a.evaluated_at || a.published_at || 0).getTime()
       );
       const evaluation = latest ? evaluations.find((item: AnyRow) => item.graded_version_id === latest.id) || null : null;
