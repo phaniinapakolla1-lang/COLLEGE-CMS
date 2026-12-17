@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Download, Eye, Filter, Printer, RefreshCw, Search, Users, ClipboardList, CheckCircle2, Award, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { exportToCsv, fetchAllRows, isDemoProfile, supabase } from '../../lib/supabase';
+import { normalizeRows as toRows, uniqueNonEmptyStrings as uniqueIds, chunkValues as chunk } from '../../lib/assignmentAnalyticsUtils';
 
 type AnyRow = Record<string, any>;
 type StudentRecord = {
@@ -59,33 +60,6 @@ function displayDateTime(value: string): string {
 }
 function labelCase(value: string): string {
   return (value || 'Unknown').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
-function toRows<T = AnyRow>(value: unknown): T[] {
-  if (Array.isArray(value)) return value as T[];
-  if (value && typeof value === 'object') return [value as T];
-  return [];
-}
-
-function uniqueIds(values: unknown[]): string[] {
-  const result = new Set<string>();
-  values.forEach((value) => {
-    if (typeof value === 'string' && value.trim()) result.add(value);
-  });
-  return Array.from(result);
-}
-
-/** Chunk values without calling slice on data supplied by an API response. */
-function chunk<T>(values: unknown, size: number): T[][] {
-  const source = toRows<T>(values);
-  const chunkSize = Number.isFinite(size) && size > 0 ? Math.floor(size) : 150;
-  const result: T[][] = [];
-  for (let i = 0; i < source.length; i += chunkSize) {
-    const group: T[] = [];
-    const end = Math.min(i + chunkSize, source.length);
-    for (let index = i; index < end; index += 1) group.push(source[index]);
-    result.push(group);
-  }
-  return result;
 }
 
 function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: AnyRow[], submissions: AnyRow[]): AssignmentReport[] {
