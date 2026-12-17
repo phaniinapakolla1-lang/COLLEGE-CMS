@@ -254,6 +254,7 @@ export const StudentAttendancePage: React.FC = () => {
     demo ? [{ subject: 'Database Management Systems', subjectType: 'theory', conducted: 24, cancelled: 1, present: 21, late: 1, absent: 2, od: 0, pct: 91.7 }] : []
   );
   const [attendanceError, setAttendanceError] = useState('');
+  const [lateCountsAsPresent, setLateCountsAsPresent] = useState(true);
   const [allRecords, setAllRecords] = useState<Array<{ session_id: string; date: string; slot: number; subject: string; status: string }>>(
     demo ? [{ session_id: 's1', date: localISODate(), slot: 1, subject: 'DBMS', status: 'present' }] : []
   );
@@ -283,7 +284,8 @@ export const StudentAttendancePage: React.FC = () => {
         if (recRes.error) throw recRes.error;
         if (settingsRes.error) throw settingsRes.error;
 
-        const lateCountsAsPresent = settingsRes.data?.late_counts_as_present ?? true;
+        const lateCountsAsPresentSetting = settingsRes.data?.late_counts_as_present ?? true;
+        setLateCountsAsPresent(lateCountsAsPresentSetting);
         const typeMap = new Map<string, string>();
         (subRes.data || []).forEach((sb: any) => typeMap.set(sb.name, sb.subject_type || 'theory'));
 
@@ -334,7 +336,7 @@ export const StudentAttendancePage: React.FC = () => {
             subject,
             subjectType: typeMap.get(subject) || 'theory',
             ...stats,
-            pct: computeAttendancePct(stats.present + stats.od, stats.late, stats.conducted, lateCountsAsPresent),
+            pct: computeAttendancePct(stats.present + stats.od, stats.late, stats.conducted, lateCountsAsPresentSetting),
           })));
         }
 
@@ -448,9 +450,7 @@ export const StudentAttendancePage: React.FC = () => {
   const totalLate = rows.reduce((s, r) => s + r.late, 0);
   const totalAbsent = rows.reduce((s, r) => s + r.absent, 0);
   const totalOD = rows.reduce((s, r) => s + r.od, 0);
-  const overallPct = totalConducted > 0
-    ? Math.round((rows.reduce((sum, r) => sum + (r.pct / 100) * r.conducted, 0) / totalConducted) * 1000) / 10
-    : 0;
+  const overallPct = computeAttendancePct(totalPresent + totalOD, totalLate, totalConducted, lateCountsAsPresent);
 
   const [yrStr, moStr] = calMonth.split('-');
   const yr = Number(yrStr);
@@ -472,6 +472,8 @@ export const StudentAttendancePage: React.FC = () => {
           <button className="btn btn-primary" onClick={() => window.print()}><Printer size={15} /> Print Attendance</button>
         </div>
       </div>
+
+      {attendanceError && <div className="card" role="alert" style={{ marginBottom: 16, borderColor: 'var(--danger)', color: 'var(--danger)' }}>Attendance could not be loaded: {attendanceError}</div>}
 
       <div className="kpi-grid no-print" style={{ marginBottom: 16 }}>
         <div className="kpi-card">
@@ -598,7 +600,7 @@ export const StudentAttendancePage: React.FC = () => {
                     <td><span className="badge">{r.subjectType.toUpperCase()}</span></td>
                     <td className="mono">{r.conducted}</td>
                     <td className="mono">{r.cancelled}</td>
-                    <td className="mono">{r.present} / {r.late} / {r.absent}</td>
+                    <td className="mono">{r.present} / {r.late} / {r.absent} / {r.od}</td>
                     <td style={{ minWidth: 150 }}><div className="progress-track"><div className="progress-fill" style={{ width: `${r.pct}%` }} /></div></td>
                     <td><span className={`badge ${r.pct >= 75 ? 'badge-success' : 'badge-danger'}`}>{r.pct}%</span></td>
                   </tr>
