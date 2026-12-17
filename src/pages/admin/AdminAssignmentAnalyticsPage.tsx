@@ -131,8 +131,10 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
       );
       const evaluation = latest ? evaluations.find((item: AnyRow) => item.graded_version_id === latest.id) || null : null;
       const staleEvaluation = Boolean(latest && evaluations.length > 0 && !evaluation);
-      const hasMarks = Boolean(evaluation && evaluation.marks_obtained !== null && evaluation.marks_obtained !== undefined);
-      const marks = hasMarks ? Number(evaluation.marks_obtained) : null;
+      const marks = evaluation && evaluation.marks_obtained !== null && evaluation.marks_obtained !== undefined
+        ? Number(evaluation.marks_obtained)
+        : null;
+      const hasMarks = marks !== null;
       const submitted = Boolean(latest);
       let evaluationStatus = 'Not submitted';
       if (submitted && staleEvaluation) evaluationStatus = 'New version — re-evaluation needed';
