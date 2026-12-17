@@ -13,6 +13,7 @@ import { StudentDetailPage } from './pages/student/StudentDetailPage';
 import { StudentSubjectsPage } from './pages/student/StudentSubjectsPage';
 import { AdminAcademicSetupPage, AdminDashboard, AdminOversightBackupPage, AdminUsersPage } from './pages/admin/AdminPortal';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminAssignmentAnalyticsPage } from './pages/admin/AdminAssignmentAnalyticsPage';
 import { AdminFeesPage } from './pages/admin/AdminFeesPage';
 import { AdminCollegeBrandingPage } from './pages/admin/AdminCollegeBrandingPage';
 import { ExamControllerPortal } from './pages/exam/ExamControllerPortal';
@@ -49,6 +50,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<AppShell />}>
         <Route path="/admin" element={<RequireRole allowed={['admin']}><AdminDashboard /></RequireRole>} />
         <Route path="/admin/users" element={<RequireRole allowed={['admin']}><AdminUsersPage /></RequireRole>} />
+        <Route path="/admin/assignments" element={<RequireRole allowed={['admin']}><AdminAssignmentAnalyticsPage /></RequireRole>} />
         <Route path="/admin/academic" element={<RequireRole allowed={['admin']}><AdminAcademicSetupPage /></RequireRole>} />
         <Route path="/admin/oversight" element={<RequireRole allowed={['admin']}><AdminOversightBackupPage /></RequireRole>} />
         <Route path="/admin/reports" element={<RequireRole allowed={['admin']}><AdminReportsPage /></RequireRole>} />
