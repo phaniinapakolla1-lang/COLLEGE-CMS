@@ -74,6 +74,7 @@ The inspected tree contains 93 tracked files. The repository does not contain a 
 | src/pages/admin/AdminFacultyAssignmentsWorkspace.tsx | AdminFacultyAssignmentsWorkspace | Faculty-first and section-first teaching assignment workspaces, bulk assignments and removals. |
 | src/pages/admin/AdminCollegeBrandingPage.tsx | AdminCollegeBrandingPage | College identity, logo, signatures, seal, default exam instructions and Hall Ticket template settings. |
 | src/pages/admin/AdminFeesPage.tsx | AdminFeesPage | Saves/clears an external fee portal URL; it does not process fees internally. |
+| src/pages/admin/AdminAssignmentAnalyticsPage.tsx | AdminAssignmentAnalyticsPage | Institution-wide, read-only assignment reporting across all subjects, faculty, batches and semesters; includes submission/evaluation percentages, student records, latest Drive links and CSV/print outputs. |
 | src/pages/admin/AdminOversightBackupPage.tsx | AdminOversightBackupPage | Data integrity indicators, recent audit log and selected CSV/XLSX exports. It is not a complete backup/restore module. |
 | src/pages/admin/AdminReportsPage.tsx | AdminReportsPage | Problem Reports support inbox, status filters, response handling and resolution state. |
 | src/pages/exam/ExamControllerPortal.tsx | ExamControllerPortal | Exam cycles, candidate checklist, Hall Ticket approval/printing, internal result state, Hall Ticket designer/settings, rooms/seating and revaluation. |
@@ -180,6 +181,7 @@ The error is passed to reportTechnicalError with the component stack. Reset Sess
 |---|---|---|
 | /admin | AdminDashboard | Admin |
 | /admin/users | AdminUsersPage | Admin |
+| /admin/assignments | AdminAssignmentAnalyticsPage | Admin |
 | /admin/academic | AdminAcademicSetupPage | Admin |
 | /admin/oversight | AdminOversightBackupPage | Admin |
 | /admin/reports | AdminReportsPage | Admin |
@@ -374,6 +376,61 @@ This section records the UI controls visible in the current source and the expec
 - Clear/cancel preview.
   
 The import count shown by the button is the number of valid rows, not the total source CSV row count.
+
+### 5.2A Admin Assignment Analytics
+
+**Route:** /admin/assignments  
+**Role guard:** Admin only  
+**Source:** src/pages/admin/AdminAssignmentAnalyticsPage.tsx
+
+The page loads assignment rows for all teaching assignments, then loads the associated creator/faculty profiles, historical section enrollments, submissions, submission versions and evaluations. It uses the existing authenticated Admin read policies; it does not call a mutation RPC or add a schema permission.
+
+**Filter controls**
+- Search assignment/category/subject/faculty/creator/department/programme/batch/class/section/semester/college code.
+- Department, Programme, Batch, Semester and Subject selectors.
+- Assigned Faculty selector.
+- Assignment state selector.
+- Clear Filters.
+
+**KPI cards**
+- Assignments in the filtered result.
+- Submitted latest versions / tracked student records.
+- Published marks / submitted work.
+- Average marks percentage across scored latest versions.
+
+**Assignment table**
+- Assignment and category.
+- Subject code/name.
+- Assigned faculty and creator.
+- Programme, class/section, semester and batch.
+- Assigned date and due date.
+- Student submission count.
+- Submission, grading and publication percentages.
+- Average marks and average percentage.
+- View button for the student-level record.
+
+**Student detail table**
+- Roll number, name and email.
+- Submission state, timestamp, late flag and version.
+- Evaluation status for the latest submitted version.
+- Marks, maximum marks, score percentage and faculty feedback.
+- Open latest submitted Drive file.
+- Historical enrollment-match indicator.
+
+**Export/print controls**
+- Export Summary CSV: assignment-level records after the selected filters.
+- Export All Student Records: student-level ledger for all assignments in the current filter result.
+- Export Student Records: currently selected assignment, respecting student search/status filters.
+- Print Report and Print Records: browser print layout; user may save to PDF.
+
+**Calculation rules**
+- Submission % = latest submitted versions / tracked student records.
+- Grading % = latest submitted versions with marks / submitted versions.
+- Published % = submitted versions with a published latest-version evaluation / submitted versions.
+- Average Marks % = mean marks percentage among scored latest versions only.
+- Historical enrollment intervals are used where available. A submission whose student cannot be matched to the section's enrollment history remains visible and is flagged rather than silently discarded.
+
+**Read-only guarantee:** No buttons create assignments, update submissions, edit marks or publish evaluations. Existing faculty workflows remain the source of assignment creation and grading.
 
 ### 5.3 Academic Setup
 
