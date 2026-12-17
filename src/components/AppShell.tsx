@@ -36,6 +36,7 @@ const ROLE_GROUPS: Record<UserRole, NavGroup[]> = {
         { to: '/admin/academic', label: 'Academic Setup', icon: <BookOpen size={17} /> },
         { to: '/admin/exams', label: 'Exams & Hall Tickets', icon: <Award size={17} /> },
         { to: '/attendance-reports', label: 'Attendance Reports', icon: <CheckSquare size={17} /> },
+        { to: '/admin/assignments', label: 'Assignment Analytics', icon: <ClipboardList size={17} /> },
         { to: '/requests', label: 'Leave, OD & Certificates', icon: <FileText size={17} /> },
         { to: '/substitutions', label: 'Proxy & Substitutions', icon: <Users size={17} /> },
         { to: '/syllabus', label: 'Syllabus Coverage', icon: <ListChecks size={17} /> },
