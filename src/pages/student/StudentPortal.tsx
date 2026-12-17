@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSemester } from '../../contexts/SemesterContext';
 import { parseGoogleDriveLink } from '../../lib/driveLink';
 import { localISODate } from '../../lib/dates';
+import { computeAttendancePct } from '../../lib/attendanceReportUtils';
 import { fetchAllRows, isDemoProfile, supabase } from '../../lib/supabase';
 import { buildRegularSubjectsForStudent } from '../../lib/hallTicketUtils';
 import { UpcomingCalendarWidget } from '../../components/UpcomingCalendarWidget';
@@ -46,7 +47,8 @@ export const StudentDashboard: React.FC = () => {
       profile?.department_id ? supabase.from('subjects').select('code, name, subject_type, department_id, semester_number, specialization_id').eq('department_id', profile.department_id) : Promise.resolve({ data: [] }),
       supabase.from('student_specializations').select('specialization_id, specializations(name)').eq('student_id', profile!.id),
       supabase.from('class_section_subjects').select('class_section_id, subjects(code, name, subject_type, program_id, semester_number, specialization_id)'),
-    ]).then(([att, asg, sub, ev, sl, taRows, enr, spRow, deptRow, specRow, catalogSubs, multiSpecRes, cssRows]: any) => {
+      supabase.from('erp_settings').select('late_counts_as_present').eq('id', 1).maybeSingle(),
+    ]).then(([att, asg, sub, ev, sl, taRows, enr, spRow, deptRow, specRow, catalogSubs, multiSpecRes, cssRows, attendanceSettingsRes]: any) => {
       const multiSpecIds: string[] = [];
       const multiSpecNames: string[] = [];
       if (!multiSpecRes?.error && Array.isArray(multiSpecRes?.data)) {
@@ -103,9 +105,14 @@ export const StudentDashboard: React.FC = () => {
       });
       // Overall % = conducted-weighted average of the per-subject percentages from the authoritative view
       // (respects cancelled sessions and the late_counts_as_present setting).
-      const totalConducted = (att.data || []).reduce((n: number, r: any) => n + Number(r.conducted_sessions), 0);
-      const weighted = (att.data || []).reduce((n: number, r: any) => n + Number(r.percentage ?? r.attendance_pct ?? 0) * Number(r.conducted_sessions), 0);
-      const pct = totalConducted > 0 ? `${Math.round((weighted / totalConducted) * 10) / 10}%` : '—';
+      const totalConducted = (att.data || []).reduce((n: number, r: any) => n + Number(r.conducted_sessions || 0), 0);
+      const lateCountsAsPresent = attendanceSettingsRes?.data?.late_counts_as_present ?? true;
+      const countedAttendance = (att.data || []).reduce((n: number, r: any) =>
+        n + Number(r.present_count || 0) + Number(r.od_count || 0) +
+          (lateCountsAsPresent ? Number(r.late_count || 0) : 0), 0);
+      const pct = totalConducted > 0
+        ? `${computeAttendancePct(countedAttendance, 0, totalConducted)}%`
+        : '—';
 
       const submittedIds = new Set((sub.data || []).map((s: any) => s.assignment_id));
       const pendingAsg = (asg.data || []).filter((a: any) =>
@@ -243,9 +250,10 @@ export const StudentAttendancePage: React.FC = () => {
   const { selectedClassSectionId, selectedSemesterId } = useSemester();
   const demo = isDemoProfile(profile);
   const [attTab, setAttTab] = useState<'summary' | 'absent' | 'month'>('summary');
-  const [rows, setRows] = useState<Array<{ subject: string; subjectType: string; conducted: number; cancelled: number; present: number; late: number; absent: number; pct: number }>>(
-    demo ? [{ subject: 'Database Management Systems', subjectType: 'theory', conducted: 24, cancelled: 1, present: 21, late: 1, absent: 2, pct: 91.7 }] : []
+  const [rows, setRows] = useState<Array<{ subject: string; subjectType: string; conducted: number; cancelled: number; present: number; late: number; absent: number; od: number; pct: number }>>(
+    demo ? [{ subject: 'Database Management Systems', subjectType: 'theory', conducted: 24, cancelled: 1, present: 21, late: 1, absent: 2, od: 0, pct: 91.7 }] : []
   );
+  const [attendanceError, setAttendanceError] = useState('');
   const [allRecords, setAllRecords] = useState<Array<{ session_id: string; date: string; slot: number; subject: string; status: string }>>(
     demo ? [{ session_id: 's1', date: localISODate(), slot: 1, subject: 'DBMS', status: 'present' }] : []
   );
@@ -260,63 +268,78 @@ export const StudentAttendancePage: React.FC = () => {
 
   useEffect(() => {
     if (demo) return;
-    Promise.all([
-      supabase.rpc('student_subject_attendance', { p_student_id: profile!.id, p_semester_id: selectedSemesterId || null }),
-      supabase.from('subjects').select('name, subject_type'),
-      fetchAllRows((from, to) => supabase.from('attendance_records').select('session_id, status, attendance_sessions(session_date, slot_number, status, teaching_assignments(class_section_id, semester_id, class_sections(program_id, semester_id), subjects(name)))').eq('student_id', profile!.id).order('session_id').range(from, to)),
-    ]).then(([sumRes, subRes, recRes]) => {
-      const typeMap = new Map<string, string>();
-      (subRes.data || []).forEach((sb: any) => typeMap.set(sb.name, sb.subject_type || 'theory'));
-      if (Array.isArray(sumRes.data) && !sumRes.error) {
-        setRows(
-          sumRes.data.map((r: any) => ({
+    let cancelled = false;
+
+    const loadAttendance = async () => {
+      setAttendanceError('');
+      try {
+        const [sumRes, subRes, recRes, settingsRes] = await Promise.all([
+          supabase.rpc('student_subject_attendance', { p_student_id: profile!.id, p_semester_id: selectedSemesterId || null }),
+          supabase.from('subjects').select('name, subject_type'),
+          fetchAllRows((from, to) => supabase.from('attendance_records').select('session_id, status, attendance_sessions(session_date, slot_number, status, teaching_assignments(class_section_id, semester_id, class_sections(program_id, semester_id), subjects(name)))').eq('student_id', profile!.id).order('session_id').range(from, to)),
+          supabase.from('erp_settings').select('late_counts_as_present').eq('id', 1).maybeSingle(),
+        ]);
+        if (cancelled) return;
+        if (recRes.error) throw recRes.error;
+        if (settingsRes.error) throw settingsRes.error;
+
+        const lateCountsAsPresent = settingsRes.data?.late_counts_as_present ?? true;
+        const typeMap = new Map<string, string>();
+        (subRes.data || []).forEach((sb: any) => typeMap.set(sb.name, sb.subject_type || 'theory'));
+
+        if (Array.isArray(sumRes.data) && !sumRes.error) {
+          setRows(sumRes.data.map((r: any) => ({
             subject: r.subject_name,
             subjectType: typeMap.get(r.subject_name) || 'theory',
-            conducted: Number(r.conducted_sessions),
-            cancelled: Number(r.cancelled_sessions),
-            present: Number(r.present_count) + Number(r.od_count || 0),
-            late: Number(r.late_count),
-            absent: Number(r.absent_count),
+            conducted: Number(r.conducted_sessions || 0),
+            cancelled: Number(r.cancelled_sessions || 0),
+            present: Number(r.present_count || 0),
+            late: Number(r.late_count || 0),
+            absent: Number(r.absent_count || 0),
+            od: Number(r.od_count || 0),
             pct: Number(r.percentage ?? r.attendance_pct ?? 0),
-          }))
-        );
-      }
-      if (recRes.data) {
+          })));
+        }
+
         const scopedRecs = (selectedSemesterId || selectedClassSectionId)
-          ? recRes.data.filter((d: any) => {
+          ? (recRes.data || []).filter((d: any) => {
               const ta = d.attendance_sessions?.teaching_assignments;
               const recSemId = ta?.semester_id || ta?.class_sections?.semester_id || null;
               if (selectedSemesterId && recSemId) return recSemId === selectedSemesterId;
               return selectedClassSectionId ? ta?.class_section_id === selectedClassSectionId : true;
             })
-          : recRes.data;
-        if ((selectedSemesterId || selectedClassSectionId) && (!Array.isArray(sumRes.data) || sumRes.error)) {
-          const bySub = new Map<string, { conducted: number; cancelled: number; present: number; late: number; absent: number }>();
+          : (recRes.data || []);
+
+        // Fallback for an RPC failure or non-array response. It uses the same
+        // denominator and Late/OD rules as the authoritative attendance RPC.
+        if (!Array.isArray(sumRes.data) || sumRes.error) {
+          const bySub = new Map<string, { conducted: number; cancelled: number; present: number; late: number; absent: number; od: number }>();
           scopedRecs.forEach((d: any) => {
             const subName = d.attendance_sessions?.teaching_assignments?.subjects?.name || 'Class';
-            const cur = bySub.get(subName) || { conducted: 0, cancelled: 0, present: 0, late: 0, absent: 0 };
+            const cur = bySub.get(subName) || { conducted: 0, cancelled: 0, present: 0, late: 0, absent: 0, od: 0 };
             if (d.attendance_sessions?.status === 'cancelled') {
               cur.cancelled += 1;
               bySub.set(subName, cur);
               return;
             }
+            if (d.attendance_sessions?.status !== 'conducted') return;
             cur.conducted += 1;
-            if (d.status === 'present' || d.status === 'od') cur.present += 1;
+            if (d.status === 'present') cur.present += 1;
+            else if (d.status === 'od') cur.od += 1;
             else if (d.status === 'late') cur.late += 1;
             else if (d.status === 'absent') cur.absent += 1;
             bySub.set(subName, cur);
           });
-          setRows(
-            Array.from(bySub.entries()).map(([subject, c]) => ({
-              subject,
-              subjectType: typeMap.get(subject) || 'theory',
-              ...c,
-              pct: c.conducted > 0 ? Math.round(((c.present + c.late) * 1000) / c.conducted) / 10 : 0,
-            }))
-          );
+          setRows(Array.from(bySub.entries()).map(([subject, stats]) => ({
+            subject,
+            subjectType: typeMap.get(subject) || 'theory',
+            ...stats,
+            pct: computeAttendancePct(stats.present + stats.od, stats.late, stats.conducted, lateCountsAsPresent),
+          })));
         }
+
         const all = scopedRecs
-          .filter((d: any) => d.attendance_sessions?.session_date && d.attendance_sessions?.status !== 'cancelled')
+          .filter((d: any) => d.attendance_sessions?.session_date && d.attendance_sessions?.status === 'conducted')
           .map((d: any) => ({
             session_id: d.session_id,
             date: d.attendance_sessions.session_date,
@@ -326,9 +349,13 @@ export const StudentAttendancePage: React.FC = () => {
           }))
           .sort((a: any, b: any) => b.date.localeCompare(a.date));
         setAllRecords(all);
-
+      } catch (error: any) {
+        if (!cancelled) setAttendanceError(error?.message || 'Could not load attendance records.');
       }
-    });
+    };
+
+    void loadAttendance();
+    return () => { cancelled = true; };
   }, [demo, profile?.id, selectedClassSectionId, selectedSemesterId]);
 
   const selectedDayRecords = useMemo(
@@ -420,8 +447,10 @@ export const StudentAttendancePage: React.FC = () => {
   const totalPresent = rows.reduce((s, r) => s + r.present, 0);
   const totalLate = rows.reduce((s, r) => s + r.late, 0);
   const totalAbsent = rows.reduce((s, r) => s + r.absent, 0);
-  const weightedAtt = rows.reduce((s, r) => s + r.pct * r.conducted, 0);
-  const overallPct = totalConducted > 0 ? Math.round((weightedAtt / totalConducted) * 10) / 10 : 0;
+  const totalOD = rows.reduce((s, r) => s + r.od, 0);
+  const overallPct = totalConducted > 0
+    ? Math.round((rows.reduce((sum, r) => sum + (r.pct / 100) * r.conducted, 0) / totalConducted) * 1000) / 10
+    : 0;
 
   const [yrStr, moStr] = calMonth.split('-');
   const yr = Number(yrStr);
@@ -451,7 +480,7 @@ export const StudentAttendancePage: React.FC = () => {
             {totalConducted > 0 ? `${overallPct}%` : '—'}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {totalPresent} P · {totalLate} L · {totalAbsent} A ({totalConducted} sessions)
+            {totalPresent} P · {totalLate} L · {totalAbsent} A · {totalOD} OD ({totalConducted} sessions)
           </div>
         </div>
         <div className="kpi-card">
@@ -484,8 +513,8 @@ export const StudentAttendancePage: React.FC = () => {
             <div className="k-val">{totalConducted}</div>
           </div>
           <div className="attendance-print-kpi">
-            <div className="k-label">Present / Late / Absent</div>
-            <div className="k-val">{totalPresent} / {totalLate} / {totalAbsent}</div>
+            <div className="k-label">Present / Late / Absent / OD</div>
+            <div className="k-val">{totalPresent} / {totalLate} / {totalAbsent} / {totalOD}</div>
           </div>
           <div className="attendance-print-kpi">
             <div className="k-label">Standing</div>
@@ -500,7 +529,7 @@ export const StudentAttendancePage: React.FC = () => {
               <th style={{ width: '12%' }}>Type</th>
               <th style={{ width: '12%' }}>Conducted</th>
               <th style={{ width: '12%' }}>Cancelled</th>
-              <th style={{ width: '17%' }}>P / L / A</th>
+              <th style={{ width: '17%' }}>P / L / A / OD</th>
               <th style={{ width: '13%' }}>Attendance %</th>
             </tr>
           </thead>
@@ -513,7 +542,7 @@ export const StudentAttendancePage: React.FC = () => {
                 <td>{r.subjectType.toUpperCase()}</td>
                 <td>{r.conducted}</td>
                 <td>{r.cancelled}</td>
-                <td>{r.present} / {r.late} / {r.absent}</td>
+                <td>{r.present} / {r.late} / {r.absent} / {r.od}</td>
                 <td><strong>{r.pct}%</strong></td>
               </tr>
             ))}
@@ -524,7 +553,7 @@ export const StudentAttendancePage: React.FC = () => {
                 <td colSpan={2}>Overall Attendance Total</td>
                 <td>{totalConducted}</td>
                 <td>{totalCancelled}</td>
-                <td>{totalPresent} / {totalLate} / {totalAbsent}</td>
+                <td>{totalPresent} / {totalLate} / {totalAbsent} / {totalOD}</td>
                 <td>{overallPct}%</td>
               </tr>
             </tfoot>
