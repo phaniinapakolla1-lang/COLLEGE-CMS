@@ -24,7 +24,8 @@ These documents were prepared from the current main-branch source and a read-onl
 3. [Live Database, Security & Data Model Audit](docs/ERP_DATABASE_SECURITY_AND_DATA_MODEL_AUDIT_2026-12-17.md) — all 55 public tables, 8 views, 7 enums, function/RLS/trigger counts, key relationships, attendance calculation discrepancy and security findings.
 4. [Audit Findings & Recommendations](docs/ERP_AUDIT_FINDINGS_AND_RECOMMENDATIONS_2026-12-17.md) — end-to-end process maps, target operating model, role responsibilities, priority improvements and institutional decisions required.
 
-- [Attendance Mapping & Calculation Review](docs/ATTENDANCE_MAPPING_AND_CALCULATION_FIX_2026-12-17.md) — canonical data mapping, percentage rule, historical-section handling, regression tests and the remaining database-view reconciliation note.
+- [Attendance Mapping & Calculation Review](docs/ATTENDANCE_MAPPING_AND_CALCULATION_FIX_2026-12-17.md)
+- [Assignment Analytics Data-Loading Fix](docs/ASSIGNMENT_ANALYTICS_DATA_LOADING_FIX_2026-12-17.md) — array/object API normalization, guarded batching and regression coverage. — canonical data mapping, percentage rule, historical-section handling, regression tests and the remaining database-view reconciliation note.
 
 ## Supporting project records
 
