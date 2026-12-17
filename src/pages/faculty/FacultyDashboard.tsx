@@ -331,12 +331,6 @@ export const FacultyAttendancePage: React.FC = () => {
     const matchesStatus = statusFilter === 'all' || student.status === statusFilter;
     return matchesText && matchesStatus;
   });
-  const markFilteredStatus = (status: Exclude<AttStatus, 'od'>) => {
-    const visibleIds = new Set(filtered.map((student) => student.id));
-    setRoster((current) => current.map((student) =>
-      visibleIds.has(student.id) && student.status !== 'od' ? { ...student, status } : student
-    ));
-  };
   const presentCount = roster.filter((s) => s.status === 'present').length;
   const odCount = roster.filter((s) => s.status === 'od').length;
   const absentCount = roster.filter((s) => s.status === 'absent').length;
