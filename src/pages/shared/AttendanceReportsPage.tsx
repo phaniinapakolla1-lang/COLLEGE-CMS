@@ -1059,13 +1059,13 @@ export const AttendanceReportsPage: React.FC = () => {
                 {monthlyRegister.rows.length === 0 ? (
                   <tr><td colSpan={10 + monthlyRegister.days.length} style={{ color: 'var(--text-muted)' }}>No attendance entries found for {MONTH_LABELS[selectedMonth - 1]} {selectedYear} with the selected filters.</td></tr>
                 ) : monthlyRegister.rows.map((row) => (
-                  <tr key={'month-' + row.student_id}>
+                  <tr key={'month-' + row.scope_key}>
                     <td className="mono">{row.roll_no}</td><td style={{ fontWeight: 600 }}>{row.student_name}</td><td>{row.class_label}</td>
                     {monthlyRegister.days.map((day) => {
                       const cell = row.days[day];
                       const cellColor = !cell ? 'var(--text-muted)' : cell.absent ? 'var(--danger)' : cell.late ? 'var(--warning)' : 'var(--success)';
                       const cellTitle = cell ? ('Present: ' + cell.present + ', Late: ' + cell.late + ', Absent: ' + cell.absent + ', OD: ' + cell.od) : 'No attendance entry recorded';
-                      return <td key={'month-' + row.student_id + '-' + day} title={cellTitle} className="mono" style={{ textAlign: 'center', fontSize: 11, fontWeight: cell ? 700 : 400, color: cellColor }}>{formatMonthlyDay(cell)}</td>;
+                      return <td key={'month-' + row.scope_key + '-' + day} title={cellTitle} className="mono" style={{ textAlign: 'center', fontSize: 11, fontWeight: cell ? 700 : 400, color: cellColor }}>{formatMonthlyDay(cell)}</td>;
                     })}
                     <td className="mono">{row.attendanceDays}</td><td className="mono">{row.conducted}</td><td className="mono">{row.present}</td><td className="mono">{row.late}</td><td className="mono">{row.absent}</td><td className="mono">{row.od}</td>
                     <td className="mono"><strong style={{ color: row.pct >= 75 ? 'var(--success)' : 'var(--danger)' }}>{row.pct}%</strong></td>
