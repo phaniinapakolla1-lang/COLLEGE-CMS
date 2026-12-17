@@ -341,7 +341,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
         const mapped = makeReports(assignments, profiles, enrollments, submissions);
         if (!cancelled) {
           setReports(mapped);
-          setSelectedAssignmentId((current) => mapped.some((item) => item.id === current) ? current : mapped[0]?.id || '');
+          setSelectedAssignmentId((current) => mapped.some((item) => item.id === current) ? current : '');
         }
       } catch (err: any) {
         const message = err?.message || String(err) || 'Could not load institution-wide assignment records.';
@@ -403,7 +403,8 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
     filteredReports.forEach((report) => {
       const subjectKey = report.subjectId || report.subjectCode || report.subjectName;
       const sectionKey = report.classSectionId || report.className + ':' + report.sectionCode;
-      const key = subjectKey + '::' + sectionKey;
+      const semesterKey = report.semesterId || report.semesterLabel;
+      const key = subjectKey + '::' + sectionKey + '::' + semesterKey;
       const group = groupMap.get(key) || { key, reports: [] };
       group.reports.push(report);
       groupMap.set(key, group);
@@ -443,7 +444,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
     }).sort((a, b) => a.subjectLabel.localeCompare(b.subjectLabel) || a.classLabel.localeCompare(b.classLabel));
   }, [filteredReports]);
 
-  const selectedAssignment = selectedAssignmentId === '__closed__' ? null : (filteredReports.find((r) => r.id === selectedAssignmentId) || filteredReports[0] || null);
+  const selectedAssignment = selectedAssignmentId === '__closed__' ? null : (filteredReports.find((r) => r.id === selectedAssignmentId) || null);
   const studentRows = useMemo(() => {
     if (!selectedAssignment) return [];
     const q = studentSearch.trim().toLowerCase();
