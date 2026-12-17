@@ -386,6 +386,7 @@ These are business-policy decisions, not coding guesses. Record one approved ans
 | Attendance reports | Yes | Yes | Calculation and export consistency |
 | Attendance corrections | HOD review UI and DB records exist | Yes | Verify student/faculty submission entry point |
 | Assignments | Yes | Yes | Due-date and assignment state |
+| Admin Assignment Analytics | Yes (Admin-only, read-only) | Yes (existing assignment/submission/evaluation data) | Uses existing Admin SELECT RLS; verify historical roster denominator and latest-version matching during future QA |
 | Submission versions | Yes | Yes | New version vs stale grade |
 | Evaluations | Yes | Yes | Draft vs published |
 | Marks matrix | Yes | Derived from assignment/evaluation data | Distinguish from university result |
