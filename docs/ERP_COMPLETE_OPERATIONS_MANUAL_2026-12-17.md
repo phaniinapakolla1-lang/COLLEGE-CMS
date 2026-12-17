@@ -1097,7 +1097,7 @@ This module gives Admin institution-wide visibility into assignment activity tha
 - **Published %** = submitted records whose latest-version evaluation is published ÷ submitted records.
 - **Average Marks %** = average of the scored students' marks as a percentage of the assignment's maximum marks. Unmarked and unsubmitted records are excluded.
 
-The tracked denominator uses section enrollment history for the assignment date, not only today's active roster. If a submission exists but its historical enrollment cannot be matched, the record remains visible and is explicitly flagged. This avoids silently losing submission evidence; Admin should investigate the enrollment mismatch.
+The tracked denominator uses section enrollment history for the assignment date, not only today's active roster. If a submission exists but its historical enrollment cannot be matched, the record remains visible and is explicitly flagged. This avoids silently losing submission evidence; Admin should investigate the enrollment mismatch. Historical matching respects enrollment_status: promoted_at closes a prior row when its state is promoted or detained; a new active enrollment may also carry the promotion event timestamp and must still be treated as active after its enrolled_at date.
 
 **Exports and print:**
 - **Export Summary CSV:** one row per assignment in the current filter set.
