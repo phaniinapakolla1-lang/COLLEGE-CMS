@@ -428,7 +428,7 @@ The page loads assignment rows for all teaching assignments, then loads the asso
 - Grading % = latest submitted versions with marks / submitted versions.
 - Published % = submitted versions with a published latest-version evaluation / submitted versions.
 - Average Marks % = mean marks percentage among scored latest versions only.
-- Historical enrollment intervals are used where available. A submission whose student cannot be matched to the section's enrollment history remains visible and is flagged rather than silently discarded.
+- Historical enrollment intervals are used where available. The report treats promoted_at as an end boundary only when enrollment_status is promoted or detained; an active destination enrollment can also carry the promotion event timestamp and remains active after enrolled_at. A submission whose student cannot be matched to the section's enrollment history remains visible and is flagged rather than silently discarded.
 
 **Read-only guarantee:** No buttons create assignments, update submissions, edit marks or publish evaluations. Existing faculty workflows remain the source of assignment creation and grading.
 
