@@ -1,3 +1,10 @@
+## Unreleased — Admin Assignment Analytics
+- Added an Admin-only, institution-wide Assignment Analytics module at /admin/assignments.
+- Added all-subject filters for department, programme, batch, semester, subject, faculty and assignment state.
+- Added assignment-level submission, grading, publication and average-marks percentages with student-level submission/evaluation records.
+- Added historical enrollment matching, latest-version evaluation matching, Drive file links, faculty feedback, CSV exports and print view.
+- The module is read-only and uses the existing Admin RLS read permissions; no database migration or data-write permission was added.
+
 ## v5.8.58 (2026-12-15) — Phase 1/2 Workflow Reinspection & Identity Hardening
 - Replaced multi-call Onboarding Staff database finalization with one retry-aware RPC for profile, campus, programme, batch, optional section and admission metadata. Auth signup remains a separate operation.
 - Enforced exact College Code, programme and batch identity for new onboarding and active enrollment writes; added a read-only reconciliation preflight.
