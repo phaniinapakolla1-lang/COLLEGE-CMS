@@ -329,9 +329,28 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
   const exportStudentRecords = () => {
     if (!selectedAssignment) return;
     exportToCsv('assignment-student-records.csv',
-      ['College Code', 'Department', 'Programme', 'Batch', 'Semester', 'Subject Code', 'Subject', 'Class', 'Section', 'Assignment', 'Faculty', 'Roll No', 'Student', 'Email', 'Submission Status', 'Submitted At', 'Late', 'Version', 'Evaluation Status', 'Marks', 'Max Marks', 'Score %', 'Submission URL', 'Enrollment Matched'],
-      studentRows.map((s) => [selectedAssignment.collegeCode, selectedAssignment.departmentName, selectedAssignment.programmeName, selectedAssignment.batchLabel, selectedAssignment.semesterLabel, selectedAssignment.subjectCode, selectedAssignment.subjectName, selectedAssignment.className, selectedAssignment.sectionCode, selectedAssignment.title, selectedAssignment.facultyName, s.rollNo, s.name, s.email, s.submissionStatus, s.submittedAt, s.isLate ? 'Yes' : 'No', s.versionNo ?? '', s.evaluationStatus, s.marks ?? '', s.maxMarks, pctLabel(s.scorePct), s.driveUrl, s.enrollmentMatched ? 'Yes' : 'No'])
+      ['College Code', 'Department', 'Programme', 'Batch', 'Semester', 'Subject Code', 'Subject', 'Class', 'Section', 'Assignment', 'Faculty', 'Roll No', 'Student', 'Email', 'Submission Status', 'Submitted At', 'Late', 'Version', 'Evaluation Status', 'Marks', 'Max Marks', 'Score %', 'Feedback', 'Submission URL', 'Enrollment Matched'],
+      studentRows.map((s) => [selectedAssignment.collegeCode, selectedAssignment.departmentName, selectedAssignment.programmeName, selectedAssignment.batchLabel, selectedAssignment.semesterLabel, selectedAssignment.subjectCode, selectedAssignment.subjectName, selectedAssignment.className, selectedAssignment.sectionCode, selectedAssignment.title, selectedAssignment.facultyName, s.rollNo, s.name, s.email, s.submissionStatus, s.submittedAt, s.isLate ? 'Yes' : 'No', s.versionNo ?? '', s.evaluationStatus, s.marks ?? '', s.maxMarks, pctLabel(s.scorePct), s.feedback, s.driveUrl, s.enrollmentMatched ? 'Yes' : 'No'])
     );
+  };
+
+
+  const exportAllStudentRecords = () => {
+    const rows = filteredReports.flatMap((assignment) => assignment.studentRows.map((student) => [
+      assignment.collegeCode, assignment.departmentName, assignment.programmeName, assignment.batchLabel,
+      assignment.semesterLabel, assignment.subjectCode, assignment.subjectName, assignment.className,
+      assignment.sectionCode, assignment.title, assignment.category, assignment.facultyName,
+      student.rollNo, student.name, student.email, student.submissionStatus, student.submittedAt,
+      student.isLate ? 'Yes' : 'No', student.versionNo ?? '', student.evaluationStatus,
+      student.marks ?? '', student.maxMarks, pctLabel(student.scorePct), student.feedback,
+      student.driveUrl, student.enrollmentMatched ? 'Yes' : 'No',
+    ]));
+    exportToCsv('college-assignment-student-records.csv', [
+      'College Code', 'Department', 'Programme', 'Batch', 'Semester', 'Subject Code', 'Subject',
+      'Class', 'Section', 'Assignment', 'Category', 'Faculty', 'Roll No', 'Student', 'Email',
+      'Submission Status', 'Submitted At', 'Late', 'Version', 'Evaluation Status', 'Marks',
+      'Max Marks', 'Score %', 'Faculty Feedback', 'Submission File URL', 'Enrollment Matched',
+    ], rows);
   };
 
   const updateFilter = (key: keyof Filters, value: string) => setFilters((previous) => ({ ...previous, [key]: value }));
@@ -350,6 +369,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
         <div className="assignment-analytics-actions">
           <button type="button" className="btn" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}><RefreshCw size={15} /> Refresh</button>
           <button type="button" className="btn" onClick={exportSummary} disabled={loading || filteredReports.length === 0}><Download size={15} /> Export Summary CSV</button>
+          <button type="button" className="btn" onClick={exportAllStudentRecords} disabled={loading || filteredReports.length === 0}><Download size={15} /> Export All Student Records</button>
           <button type="button" className="btn btn-primary" onClick={() => window.print()} disabled={loading || filteredReports.length === 0}><Printer size={15} /> Print Report</button>
         </div>
       </div>
@@ -428,15 +448,16 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           <select value={studentStatus} onChange={(e) => setStudentStatus(e.target.value)}><option value="all">All Students</option><option value="submitted">Submitted</option><option value="not_submitted">Not Submitted</option><option value="graded">Graded</option><option value="not_graded">Awaiting Marks</option></select>
         </div>
         <div className="erp-table-wrap"><table className="erp-table assignment-analytics-student-table">
-          <thead><tr><th>Roll No.</th><th>Student</th><th>Submission</th><th>Submitted At</th><th>Late</th><th>Version</th><th>Evaluation</th><th>Marks</th><th>Score %</th><th>Submission File</th><th>Enrollment</th></tr></thead>
+          <thead><tr><th>Roll No.</th><th>Student</th><th>Submission</th><th>Submitted At</th><th>Late</th><th>Version</th><th>Evaluation</th><th>Marks</th><th>Score %</th><th>Feedback</th><th>Submission File</th><th>Enrollment</th></tr></thead>
           <tbody>{studentRows.map((s) => <tr key={s.studentId}>
             <td className="mono">{s.rollNo}</td><td><strong>{s.name}</strong><div className="assignment-analytics-muted">{s.email}</div></td>
             <td><span className={'badge ' + (s.submitted ? 'badge-success' : 'badge-warn')}>{s.submissionStatus}</span></td>
             <td>{displayDateTime(s.submittedAt)}</td><td>{s.isLate ? <span className="badge badge-warn">Yes</span> : s.submitted ? 'No' : '—'}</td>
             <td>{s.versionNo ?? '—'}</td><td>{s.evaluationStatus}</td><td>{s.marks === null ? '—' : s.marks + ' / ' + s.maxMarks}</td><td>{pctLabel(s.scorePct)}</td>
+            <td>{s.feedback || '—'}</td>
             <td>{s.driveUrl ? <a href={s.driveUrl} target="_blank" rel="noreferrer">Open file</a> : '—'}</td>
             <td>{s.enrollmentMatched ? <span className="badge badge-success">Enrolled</span> : <span className="badge badge-warn">Submission without matched enrollment</span>}</td>
-          </tr>)}{studentRows.length === 0 && <tr><td colSpan={11}>No student records match this filter.</td></tr>}</tbody>
+          </tr>)}{studentRows.length === 0 && <tr><td colSpan={12}>No student records match this filter.</td></tr>}</tbody>
         </table></div>
         <div className="assignment-analytics-footnote">Submission % = students with a latest submitted version ÷ unique student records tracked for this assignment. The denominator includes students in the section's enrollment period on the assignment date plus any student who has a submission record but no matching historical enrollment; those unmatched records are flagged. Grading % and Published % use submitted work as their denominator. Average Marks % includes only latest submission versions with marks for that same version.</div>
       </section>}
