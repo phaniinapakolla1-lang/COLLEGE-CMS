@@ -4319,27 +4319,41 @@ html, body, #root {
   min-height: 36px;
   min-width: 82px;
   padding: 6px 11px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
   font-size: 12px;
-  font-weight: 650;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  font-weight: 700;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
 }
-.faculty-attendance-status-button.is-present {
-  background: var(--success-soft);
-  border-color: var(--success);
-  color: var(--success);
+.faculty-attendance-status-button[aria-pressed="false"] {
+  background: var(--surface) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text) !important;
 }
-.faculty-attendance-status-button.is-absent {
-  background: var(--danger-soft);
-  border-color: var(--danger);
-  color: var(--danger);
+.faculty-attendance-status-button[aria-pressed="true"] {
+  border-width: 2px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 0 0 2px var(--surface), 0 3px 9px rgba(15, 23, 42, 0.22) !important;
+  transform: translateY(-1px);
 }
-.faculty-attendance-status-button.is-late {
-  background: var(--warning-soft);
-  border-color: var(--warning);
-  color: var(--warning);
+.faculty-attendance-status-button.is-present[aria-pressed="true"],
+.faculty-attendance-status-button.is-present[aria-pressed="true"]:hover {
+  background: #15803d !important;
+  border-color: #166534 !important;
+  color: #ffffff !important;
+}
+.faculty-attendance-status-button.is-absent[aria-pressed="true"],
+.faculty-attendance-status-button.is-absent[aria-pressed="true"]:hover {
+  background: #b91c1c !important;
+  border-color: #991b1b !important;
+  color: #ffffff !important;
+}
+.faculty-attendance-status-button.is-late[aria-pressed="true"],
+.faculty-attendance-status-button.is-late[aria-pressed="true"]:hover {
+  background: #fbbf24 !important;
+  border-color: #b45309 !important;
+  color: #1f2937 !important;
 }
 .faculty-attendance-status-button:focus-visible {
   outline: 2px solid var(--primary);
