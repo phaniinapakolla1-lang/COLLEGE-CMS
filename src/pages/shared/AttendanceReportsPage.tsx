@@ -8,6 +8,7 @@ import {
   aggregateByDate,
   aggregateByStudent,
   aggregateBySubject,
+  attendanceScopeKey,
   buildMonthlyAttendanceRegister,
   MonthlyAttendanceDay,
   AttendanceReportFilters,
@@ -119,6 +120,7 @@ export const AttendanceReportsPage: React.FC = () => {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [collegeName, setCollegeName] = useState('College ERP');
   const [facts, setFacts] = useState<RawAttendanceFact[]>(demo ? DEMO_FACTS : []);
+  const [lateCountsAsPresent, setLateCountsAsPresent] = useState(true);
   const [filters, setFilters] = useState<AttendanceReportFilters>({
     departmentId: 'all',
     classSectionId: 'all',
@@ -133,7 +135,7 @@ export const AttendanceReportsPage: React.FC = () => {
     if (demo) return;
     setLoading(true);
     try {
-      const [brand, sessRes, recRes, profRes, spRes] = await Promise.all([
+      const [brand, sessRes, recRes, profRes, spRes, settingsRes] = await Promise.all([
         fetchCachedErpBranding(),
         fetchAllRows((from, to) =>
           supabase
@@ -168,11 +170,16 @@ export const AttendanceReportsPage: React.FC = () => {
             .select('user_id, roll_no, permanent_htn, academic_status')
             .range(from, to)
         ),
+        supabase.from('erp_settings').select('late_counts_as_present').eq('id', 1).maybeSingle(),
       ]);
 
       if (brand?.college_name) setCollegeName(brand.college_name);
       if (sessRes.error) throw sessRes.error;
       if (recRes.error) throw recRes.error;
+      if (profRes.error) throw profRes.error;
+      if (spRes.error) throw spRes.error;
+      if (settingsRes.error) throw settingsRes.error;
+      setLateCountsAsPresent(settingsRes.data?.late_counts_as_present ?? true);
 
       const sessMap = new Map<string, any>();
       for (const s of sessRes.data || []) {
@@ -205,7 +212,7 @@ export const AttendanceReportsPage: React.FC = () => {
           subject_type: ta.subjects?.subject_type || 'theory',
           student_id: rec.student_id,
           student_name: `${nameMap[rec.student_id] || 'Student'}${spMap[rec.student_id]?.academic_status === 'discontinued' ? ' (TC)' : ''}`,
-          roll_no: spMap[rec.student_id]?.roll_no || spMap[rec.student_id]?.permanent_htn || '—',
+          roll_no: spMap[rec.student_id]?.roll_no || '—',
           permanent_htn: spMap[rec.student_id]?.permanent_htn || '',
           status: rec.status === 'od' ? 'od' : rec.status === 'present' ? 'present' : rec.status === 'late' ? 'late' : 'absent',
         });
@@ -271,14 +278,14 @@ export const AttendanceReportsPage: React.FC = () => {
   );
 
   const eligibilityBands = useMemo(() => {
-    const allStuds = aggregateByStudent(baseFilteredFacts, false);
+    const allStuds = aggregateByStudent(baseFilteredFacts, false, lateCountsAsPresent);
     const eligibleIds = new Set<string>();
     const condonationIds = new Set<string>();
     const detainedIds = new Set<string>();
     for (const s of allStuds) {
-      if (s.pct >= 75) eligibleIds.add(s.student_id);
-      else if (s.pct >= 65) condonationIds.add(s.student_id);
-      else detainedIds.add(s.student_id);
+      if (s.pct >= 75) eligibleIds.add(s.scope_key);
+      else if (s.pct >= 65) condonationIds.add(s.scope_key);
+      else detainedIds.add(s.scope_key);
     }
     return {
       total: allStuds.length,
@@ -286,32 +293,32 @@ export const AttendanceReportsPage: React.FC = () => {
       condonationIds,
       detainedIds,
     };
-  }, [baseFilteredFacts]);
+  }, [baseFilteredFacts, lateCountsAsPresent]);
 
   const filteredFacts = useMemo(() => {
     let scoped = baseFilteredFacts;
     if (filters.onlyShortage) {
       const shortageIds = new Set(
-        aggregateByStudent(scoped, true).map((r) => r.student_id)
+        aggregateByStudent(scoped, true, lateCountsAsPresent).map((r) => r.scope_key)
       );
       scoped = scoped.filter((f) => shortageIds.has(f.student_id));
     }
     if (eligibilityBand === 'eligible') {
-      scoped = scoped.filter((f) => eligibilityBands.eligibleIds.has(f.student_id));
+      scoped = scoped.filter((f) => eligibilityBands.eligibleIds.has(attendanceScopeKey(f)));
     } else if (eligibilityBand === 'condonation') {
-      scoped = scoped.filter((f) => eligibilityBands.condonationIds.has(f.student_id));
+      scoped = scoped.filter((f) => eligibilityBands.condonationIds.has(attendanceScopeKey(f)));
     } else if (eligibilityBand === 'detained') {
-      scoped = scoped.filter((f) => eligibilityBands.detainedIds.has(f.student_id));
+      scoped = scoped.filter((f) => eligibilityBands.detainedIds.has(attendanceScopeKey(f)));
     }
     return scoped;
-  }, [baseFilteredFacts, filters.onlyShortage, eligibilityBand, eligibilityBands]);
+  }, [baseFilteredFacts, filters.onlyShortage, eligibilityBand, eligibilityBands, lateCountsAsPresent]);
 
-  const bulkMatrix = useMemo(() => buildBulkStudentMatrix(filteredFacts, filters.onlyShortage), [filteredFacts, filters.onlyShortage]);
-  const studentRows = useMemo(() => aggregateByStudent(filteredFacts, filters.onlyShortage), [filteredFacts, filters.onlyShortage]);
-  const classRows = useMemo(() => aggregateByClass(filteredFacts), [filteredFacts]);
-  const subjectRows = useMemo(() => aggregateBySubject(filteredFacts), [filteredFacts]);
-  const dateRows = useMemo(() => aggregateByDate(filteredFacts), [filteredFacts]);
-  const overall = useMemo(() => computeOverallAttendanceSummary(filteredFacts), [filteredFacts]);
+  const bulkMatrix = useMemo(() => buildBulkStudentMatrix(filteredFacts, filters.onlyShortage, lateCountsAsPresent), [filteredFacts, filters.onlyShortage, lateCountsAsPresent]);
+  const studentRows = useMemo(() => aggregateByStudent(filteredFacts, filters.onlyShortage, lateCountsAsPresent), [filteredFacts, filters.onlyShortage, lateCountsAsPresent]);
+  const classRows = useMemo(() => aggregateByClass(filteredFacts, lateCountsAsPresent), [filteredFacts, lateCountsAsPresent]);
+  const subjectRows = useMemo(() => aggregateBySubject(filteredFacts, lateCountsAsPresent), [filteredFacts, lateCountsAsPresent]);
+  const dateRows = useMemo(() => aggregateByDate(filteredFacts, lateCountsAsPresent), [filteredFacts, lateCountsAsPresent]);
+  const overall = useMemo(() => computeOverallAttendanceSummary(filteredFacts, lateCountsAsPresent), [filteredFacts, lateCountsAsPresent]);
 
   const monthStart = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
   const monthEnd = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${new Date(selectedYear, selectedMonth, 0).getDate()}`;
@@ -320,8 +327,8 @@ export const AttendanceReportsPage: React.FC = () => {
     [facts, filters.departmentId, filters.classSectionId, filters.subjectId, filters.studentQuery, monthStart, monthEnd]
   );
   const monthlyBaseRegister = useMemo(
-    () => buildMonthlyAttendanceRegister(monthlyFilteredFacts, selectedYear, selectedMonth),
-    [monthlyFilteredFacts, selectedYear, selectedMonth]
+    () => buildMonthlyAttendanceRegister(monthlyFilteredFacts, selectedYear, selectedMonth, lateCountsAsPresent),
+    [monthlyFilteredFacts, selectedYear, selectedMonth, lateCountsAsPresent]
   );
   const monthlyFactsForDisplay = useMemo(() => {
     if (!filters.onlyShortage && eligibilityBand === 'all') return monthlyFilteredFacts;
@@ -331,12 +338,12 @@ export const AttendanceReportsPage: React.FC = () => {
       if (eligibilityBand === 'condonation') return row.pct >= 65 && row.pct < 75;
       if (eligibilityBand === 'detained') return row.pct < 65;
       return true;
-    }).map((row) => row.student_id));
-    return monthlyFilteredFacts.filter((fact) => includedIds.has(fact.student_id));
+    }).map((row) => row.scope_key));
+    return monthlyFilteredFacts.filter((fact) => includedIds.has(attendanceScopeKey(fact)));
   }, [monthlyFilteredFacts, monthlyBaseRegister, filters.onlyShortage, eligibilityBand]);
   const monthlyRegister = useMemo(
-    () => buildMonthlyAttendanceRegister(monthlyFactsForDisplay, selectedYear, selectedMonth),
-    [monthlyFactsForDisplay, selectedYear, selectedMonth]
+    () => buildMonthlyAttendanceRegister(monthlyFactsForDisplay, selectedYear, selectedMonth, lateCountsAsPresent),
+    [monthlyFactsForDisplay, selectedYear, selectedMonth, lateCountsAsPresent]
   );
   const monthlyAttendanceDaysTotal = useMemo(
     () => monthlyRegister.rows.reduce((sum, row) => sum + row.attendanceDays, 0),
@@ -365,6 +372,7 @@ export const AttendanceReportsPage: React.FC = () => {
     filters.studentQuery.trim() ? `Search: "${filters.studentQuery.trim()}"` : '',
     `Month: ${MONTH_LABELS[selectedMonth - 1]} ${selectedYear}`,
     filters.onlyShortage ? 'Monthly shortage (<75%) only' : '',
+    lateCountsAsPresent ? 'Late counts toward %' : 'Late excluded from %',
   ].filter(Boolean).join(' · ');
 
   const subjectAvgMap = useMemo(
@@ -381,11 +389,12 @@ export const AttendanceReportsPage: React.FC = () => {
     filters.studentQuery.trim() ? `Search: "${filters.studentQuery.trim()}"` : '',
     filters.fromDate || filters.toDate ? `Dates: ${filters.fromDate || 'Start'} to ${filters.toDate || 'Today'}` : 'All Dates',
     filters.onlyShortage ? 'Shortage (<75%) Only' : '',
+    lateCountsAsPresent ? 'Late counts toward %' : 'Late excluded from %',
   ]
     .filter(Boolean)
     .join(' · ');
 
-  const overallSummaryLine = `Overall Attendance: ${overall.overallPct}% (${overall.totalPresent + overall.totalLate}/${overall.totalMarks} marks · Present: ${overall.totalPresent}, Late: ${overall.totalLate}, Absent: ${overall.totalAbsent} · Students: ${overall.uniqueStudents}, Sessions: ${overall.uniqueSessions}, Shortage <75%: ${overall.shortageStudents})`;
+  const overallSummaryLine = `Overall Attendance: ${overall.overallPct}% (${overall.totalPresent + overall.totalOD + (lateCountsAsPresent ? overall.totalLate : 0)}/${overall.totalMarks} attendance marks · Present: ${overall.totalPresent}, OD: ${overall.totalOD}, Late: ${overall.totalLate}, Absent: ${overall.totalAbsent} · Late counts as present: ${lateCountsAsPresent ? 'Yes' : 'No'} · Students: ${overall.uniqueStudents}, Sessions: ${overall.uniqueSessions}, Shortage <75%: ${overall.shortageStudents})`;
 
   const triggerPrint = (mode: PrintMode) => {
     setPrintMode(mode);
