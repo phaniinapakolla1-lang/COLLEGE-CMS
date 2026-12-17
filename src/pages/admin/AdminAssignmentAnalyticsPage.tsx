@@ -8,11 +8,11 @@ type StudentRecord = {
   studentId: string; rollNo: string; name: string; email: string; submitted: boolean;
   submittedAt: string; isLate: boolean; versionNo: number | null; submissionStatus: string;
   evaluationStatus: string; marks: number | null; maxMarks: number; scorePct: number | null;
-  feedback: string; enrollmentMatched: boolean;
+  feedback: string; enrollmentMatched: boolean; driveUrl: string;
 };
 type AssignmentReport = {
   id: string; title: string; category: string; assignedDate: string; dueAt: string; maxMarks: number;
-  state: string; allowLate: boolean; allowResubmission: boolean;
+  state: string; allowLate: boolean; allowResubmission: boolean; instructions: string; description: string; referenceUrl: string;
   subjectId: string; subjectCode: string; subjectName: string; subjectType: string;
   semesterNumber: number | null; semesterId: string; semesterLabel: string; academicYear: string;
   departmentId: string; departmentCode: string; departmentName: string;
@@ -148,6 +148,7 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
         scorePct: marks === null || maxMarks <= 0 ? null : pct(marks, maxMarks),
         feedback: evaluation?.feedback || '',
         enrollmentMatched: Boolean(enrollment),
+        driveUrl: latest?.drive_url || (latest?.drive_file_id ? 'https://drive.google.com/open?id=' + encodeURIComponent(latest.drive_file_id) : ''),
       };
     }).sort((a, b) => a.rollNo.localeCompare(b.rollNo, undefined, { numeric: true }) || a.name.localeCompare(b.name));
 
@@ -159,6 +160,7 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
 
     return {
       id: assignment.id, title: assignment.title, category: assignment.category || 'Assignment',
+      instructions: assignment.instructions || '', description: assignment.description || '', referenceUrl: assignment.reference_url || '',
       assignedDate: assignment.assigned_date || dateOnly(assignment.created_at), dueAt: assignment.due_at,
       maxMarks: maxMarks, state: assignment.state, allowLate: Boolean(assignment.allow_late_submission),
       allowResubmission: Boolean(assignment.allow_resubmission),
@@ -212,7 +214,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
       try {
         const assignmentsResult = await fetchAllRows<AnyRow>((from, to) =>
           supabase.from('assignments').select(
-            'id,title,category,assigned_date,due_at,max_marks,state,created_by,created_at,allow_late_submission,allow_resubmission,teaching_assignment_id,teaching_assignments!inner(id,faculty_id,class_section_id,subject_id,semester_id,teaching_role,subjects(id,code,name,subject_type,subject_category,semester_number),semesters(id,number,label,academic_years(label)),class_sections(id,name,section_code,program_id,semester_id,batch_id,college_code_id,programs(id,code,name,departments(id,code,name)),batches(id,label,start_year,end_year),college_codes(code,name)))'
+            'id,title,category,instructions,description,reference_url,assigned_date,due_at,max_marks,state,created_by,created_at,allow_late_submission,allow_resubmission,teaching_assignment_id,teaching_assignments!inner(id,faculty_id,class_section_id,subject_id,semester_id,teaching_role,subjects(id,code,name,subject_type,subject_category,semester_number),semesters(id,number,label,academic_years(label)),class_sections(id,name,section_code,program_id,semester_id,batch_id,college_code_id,programs(id,code,name,departments(id,code,name)),batches(id,label,start_year,end_year),college_codes(code,name)))'
           ).order('created_at', { ascending: false }).range(from, to), 1000, 100
         );
         if (assignmentsResult.error) throw assignmentsResult.error;
@@ -327,8 +329,8 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
   const exportStudentRecords = () => {
     if (!selectedAssignment) return;
     exportToCsv('assignment-student-records.csv',
-      ['College Code', 'Department', 'Programme', 'Batch', 'Semester', 'Subject Code', 'Subject', 'Class', 'Section', 'Assignment', 'Faculty', 'Roll No', 'Student', 'Email', 'Submission Status', 'Submitted At', 'Late', 'Version', 'Evaluation Status', 'Marks', 'Max Marks', 'Score %', 'Enrollment Matched'],
-      studentRows.map((s) => [selectedAssignment.collegeCode, selectedAssignment.departmentName, selectedAssignment.programmeName, selectedAssignment.batchLabel, selectedAssignment.semesterLabel, selectedAssignment.subjectCode, selectedAssignment.subjectName, selectedAssignment.className, selectedAssignment.sectionCode, selectedAssignment.title, selectedAssignment.facultyName, s.rollNo, s.name, s.email, s.submissionStatus, s.submittedAt, s.isLate ? 'Yes' : 'No', s.versionNo ?? '', s.evaluationStatus, s.marks ?? '', s.maxMarks, pctLabel(s.scorePct), s.enrollmentMatched ? 'Yes' : 'No'])
+      ['College Code', 'Department', 'Programme', 'Batch', 'Semester', 'Subject Code', 'Subject', 'Class', 'Section', 'Assignment', 'Faculty', 'Roll No', 'Student', 'Email', 'Submission Status', 'Submitted At', 'Late', 'Version', 'Evaluation Status', 'Marks', 'Max Marks', 'Score %', 'Submission URL', 'Enrollment Matched'],
+      studentRows.map((s) => [selectedAssignment.collegeCode, selectedAssignment.departmentName, selectedAssignment.programmeName, selectedAssignment.batchLabel, selectedAssignment.semesterLabel, selectedAssignment.subjectCode, selectedAssignment.subjectName, selectedAssignment.className, selectedAssignment.sectionCode, selectedAssignment.title, selectedAssignment.facultyName, s.rollNo, s.name, s.email, s.submissionStatus, s.submittedAt, s.isLate ? 'Yes' : 'No', s.versionNo ?? '', s.evaluationStatus, s.marks ?? '', s.maxMarks, pctLabel(s.scorePct), s.driveUrl, s.enrollmentMatched ? 'Yes' : 'No'])
     );
   };
 
@@ -343,7 +345,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
 
   return (
     <div className="erp-content assignment-analytics-page">
-      <div className="page-header no-print">
+      <div className="page-header">
         <div><h1 className="page-title">Assignment Analytics</h1><p className="page-sub">Institution-wide assignment, submission, evaluation and marks records across all departments, programmes, sections and subjects.</p></div>
         <div className="assignment-analytics-actions">
           <button type="button" className="btn" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}><RefreshCw size={15} /> Refresh</button>
@@ -381,12 +383,13 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
         {loading ? <div className="assignment-analytics-empty"><span className="loading-spinner" /> Loading faculty assignments and student records…</div>
         : filteredReports.length === 0 ? <div className="assignment-analytics-empty">No assignment records match the selected filters.</div>
         : <div className="erp-table-wrap"><table className="erp-table assignment-analytics-table">
-          <thead><tr><th>Assignment / Subject</th><th>Faculty</th><th>Programme / Class</th><th>Semester / Batch</th><th>Students</th><th>Submission %</th><th>Grading %</th><th>Published %</th><th>Average Marks</th><th>Records</th></tr></thead>
+          <thead><tr><th>Assignment / Subject</th><th>Faculty</th><th>Programme / Class</th><th>Semester / Batch</th><th>Assigned / Due</th><th>Students</th><th>Submission %</th><th>Grading %</th><th>Published %</th><th>Average Marks</th><th>Records</th></tr></thead>
           <tbody>{filteredReports.map((r) => <tr key={r.id} className={selectedAssignment?.id === r.id ? 'is-selected' : ''}>
             <td><strong>{r.title}</strong><div className="assignment-analytics-muted">{r.subjectCode} · {r.subjectName}</div><div className="assignment-analytics-muted">{r.category} · {labelCase(r.state)}</div></td>
             <td>{r.facultyName}<div className="assignment-analytics-muted">Created by {r.creatorName}</div></td>
             <td>{r.programmeName}<div className="assignment-analytics-muted">{r.className} · Section {r.sectionCode}</div></td>
             <td>{r.semesterLabel}<div className="assignment-analytics-muted">{r.batchLabel}</div></td>
+            <td>{displayDate(r.assignedDate)}<div className="assignment-analytics-muted">Due {displayDate(r.dueAt)}</div></td>
             <td>{r.submittedCount} / {r.enrolledCount}</td>
             <td><div className="assignment-analytics-percent">{pctLabel(r.submissionPct)}</div><div className="assignment-analytics-progress"><span style={{ width: (r.submissionPct || 0) + '%' }} /></div></td>
             <td><div className="assignment-analytics-percent">{pctLabel(r.gradingPct)}</div><div className="assignment-analytics-progress is-warning"><span style={{ width: (r.gradingPct || 0) + '%' }} /></div></td>
@@ -401,7 +404,12 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
         <div className="assignment-analytics-detail-header">
           <div><span className="badge badge-blue">Student-level record</span><h2>{selectedAssignment.title}</h2>
             <p>{selectedAssignment.subjectCode} · {selectedAssignment.subjectName} · {selectedAssignment.facultyName}</p>
-            <p>{selectedAssignment.programmeName} · {selectedAssignment.className} · Section {selectedAssignment.sectionCode} · {selectedAssignment.semesterLabel}</p>
+            <p>{selectedAssignment.programmeName} · {selectedAssignment.className} · Section {selectedAssignment.sectionCode} · {selectedAssignment.semesterLabel} · {selectedAssignment.academicYear}</p>
+            <p>Assigned {displayDate(selectedAssignment.assignedDate)} · Due {displayDateTime(selectedAssignment.dueAt)} · Maximum {selectedAssignment.maxMarks} marks · {labelCase(selectedAssignment.state)}</p>
+            {selectedAssignment.description && <p>{selectedAssignment.description}</p>}
+            {selectedAssignment.instructions && <p><strong>Instructions:</strong> {selectedAssignment.instructions}</p>}
+            {selectedAssignment.referenceUrl && <p><a href={selectedAssignment.referenceUrl} target="_blank" rel="noreferrer">Open assignment reference</a></p>}
+            <p>Late submission: {selectedAssignment.allowLate ? 'Allowed' : 'Not allowed'} · Resubmission: {selectedAssignment.allowResubmission ? 'Allowed' : 'Not allowed'}</p>
           </div>
           <div className="assignment-analytics-actions no-print">
             <button type="button" className="btn" onClick={exportStudentRecords}><Download size={14} /> Export Student Records</button>
@@ -420,14 +428,15 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           <select value={studentStatus} onChange={(e) => setStudentStatus(e.target.value)}><option value="all">All Students</option><option value="submitted">Submitted</option><option value="not_submitted">Not Submitted</option><option value="graded">Graded</option><option value="not_graded">Awaiting Marks</option></select>
         </div>
         <div className="erp-table-wrap"><table className="erp-table assignment-analytics-student-table">
-          <thead><tr><th>Roll No.</th><th>Student</th><th>Submission</th><th>Submitted At</th><th>Late</th><th>Version</th><th>Evaluation</th><th>Marks</th><th>Score %</th><th>Enrollment</th></tr></thead>
+          <thead><tr><th>Roll No.</th><th>Student</th><th>Submission</th><th>Submitted At</th><th>Late</th><th>Version</th><th>Evaluation</th><th>Marks</th><th>Score %</th><th>Submission File</th><th>Enrollment</th></tr></thead>
           <tbody>{studentRows.map((s) => <tr key={s.studentId}>
             <td className="mono">{s.rollNo}</td><td><strong>{s.name}</strong><div className="assignment-analytics-muted">{s.email}</div></td>
             <td><span className={'badge ' + (s.submitted ? 'badge-success' : 'badge-warn')}>{s.submissionStatus}</span></td>
             <td>{displayDateTime(s.submittedAt)}</td><td>{s.isLate ? <span className="badge badge-warn">Yes</span> : s.submitted ? 'No' : '—'}</td>
             <td>{s.versionNo ?? '—'}</td><td>{s.evaluationStatus}</td><td>{s.marks === null ? '—' : s.marks + ' / ' + s.maxMarks}</td><td>{pctLabel(s.scorePct)}</td>
+            <td>{s.driveUrl ? <a href={s.driveUrl} target="_blank" rel="noreferrer">Open file</a> : '—'}</td>
             <td>{s.enrollmentMatched ? <span className="badge badge-success">Enrolled</span> : <span className="badge badge-warn">Submission without matched enrollment</span>}</td>
-          </tr>)}{studentRows.length === 0 && <tr><td colSpan={10}>No student records match this filter.</td></tr>}</tbody>
+          </tr>)}{studentRows.length === 0 && <tr><td colSpan={11}>No student records match this filter.</td></tr>}</tbody>
         </table></div>
         <div className="assignment-analytics-footnote">Submission % = submitted latest versions ÷ enrolled students on the assignment date. Grading % and Published % use submitted work as their denominator. Average Marks % includes only the latest submission versions with marks for that same version. Missing records are not treated as submitted or graded.</div>
       </section>}
