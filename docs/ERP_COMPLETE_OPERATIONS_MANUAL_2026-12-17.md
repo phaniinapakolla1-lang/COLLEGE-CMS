@@ -1050,6 +1050,63 @@ Export cards generate CSV or XLSX output for selected data groups (students, fac
 
 **Critical naming distinction:** The screen is named Oversight, Audit History & Exports. It is not a full database backup/restore facility. No complete application backup/restore feature is present in the inspected source.
 
+### Assignment Analytics
+
+**Screen:** Admin → Assignment Analytics  
+**Route:** /admin/assignments  
+**Access:** Admin only (read-only)  
+**Database:** assignments, teaching_assignments, subjects, class_sections, programs, departments, batches, semesters, academic_years, profiles, enrollments, submissions, submission_versions and evaluations.
+
+This module gives Admin institution-wide visibility into assignment activity that Faculty previously tracked inside their own Assignments & Tracker workspace. It includes assignments from all teaching faculty and all subjects. It is not filtered to the currently signed-in faculty member.
+
+**Default view:** All assignment records and all subjects.
+
+**Filters:**
+- Search assignment title, category, subject, faculty, creator, department, programme, batch, class, section, semester or college code.
+- Department.
+- Programme.
+- Batch.
+- Semester.
+- Subject (defaults to All Subjects).
+- Assigned Faculty.
+- Assignment state: Draft, Published, Closed or Archived.
+- Clear Filters resets all selections.
+
+**KPI cards:**
+- Assignments: number of assignment records matching the filters.
+- Student Submissions: submitted latest versions compared with tracked student records.
+- Marks Published: published evaluations compared with submitted work.
+- Average Marks: average score percentage across scored latest submission versions.
+
+**Assignment performance table:** One row per assignment. It includes assignment title, category, subject code/name, assigned faculty, creator, programme/class/section, semester/batch, assigned date, due date, maximum marks, tracked students, submission percentage, grading percentage, published percentage and average marks. Progress bars visually show the three completion percentages. The **View** button opens the student-level record for that assignment.
+
+**Student-level detail:** For the selected assignment, Admin can see:
+- Roll number, student name and email.
+- Submitted/not-submitted status.
+- Latest submission time and late flag.
+- Latest submission version number.
+- Evaluation state, including pending evaluation, evaluated-but-not-published, published, resubmission requested or newer version needing re-evaluation.
+- Marks obtained, maximum marks and score percentage.
+- Faculty feedback.
+- Open file link for the latest submitted version.
+- Whether the student's historical enrollment matched the assignment section/date.
+
+**Percentage definitions:**
+- **Submission %** = student records with a latest submitted version ÷ unique student records tracked for the assignment.
+- **Grading %** = submitted records with marks for the latest submitted version ÷ submitted records.
+- **Published %** = submitted records whose latest-version evaluation is published ÷ submitted records.
+- **Average Marks %** = average of the scored students' marks as a percentage of the assignment's maximum marks. Unmarked and unsubmitted records are excluded.
+
+The tracked denominator uses section enrollment history for the assignment date, not only today's active roster. If a submission exists but its historical enrollment cannot be matched, the record remains visible and is explicitly flagged. This avoids silently losing submission evidence; Admin should investigate the enrollment mismatch.
+
+**Exports and print:**
+- **Export Summary CSV:** one row per assignment in the current filter set.
+- **Export All Student Records:** all student-level records for every assignment in the current filter set, across all subjects.
+- **Export Student Records:** student-level records for the selected assignment, respecting the student search/status filter.
+- **Print Report / Print Records:** browser print preview, with the assignment summary and selected detail. Save as PDF through the browser print dialog.
+
+**Permission and data safety:** The page is read-only. Admin can inspect records, feedback and latest submission file links but cannot change Faculty assignments, submit work on behalf of students, overwrite marks or publish evaluations from this module. Faculty retains ownership of assignment creation and evaluation. Existing RLS policies and helper functions permit approved Admin reads of assignments, submissions, submission versions and evaluations; no database migration is needed for this screen.
+
 ### Fees Link
 
 **Screen:** Admin → Fees Link  
