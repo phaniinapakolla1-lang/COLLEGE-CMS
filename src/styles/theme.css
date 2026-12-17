@@ -4309,26 +4309,45 @@ html, body, #root {
   flex: 0 1 170px;
   min-width: 145px;
 }
-.faculty-attendance-bulk-actions {
+.faculty-attendance-status-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
 }
-.faculty-attendance-bulk-actions > span {
+.faculty-attendance-status-button {
+  min-height: 36px;
+  min-width: 82px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.faculty-attendance-status-button.is-present {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success);
+}
+.faculty-attendance-status-button.is-absent {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.faculty-attendance-status-button.is-late {
+  background: var(--warning-soft);
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.faculty-attendance-status-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.faculty-attendance-save-hint {
   color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-.faculty-attendance-bulk-actions .btn {
-  min-height: 34px;
-  padding: 5px 9px;
   font-size: 11.5px;
-}
-.faculty-attendance-status-select {
-  width: auto;
-  min-width: 120px;
-  max-width: 160px;
 }
 
 .academic-calendar-layout { min-width: 0; }
@@ -4370,7 +4389,19 @@ html, body, #root {
   .faculty-attendance-bulk-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .faculty-attendance-bulk-actions > span { grid-column: 1 / -1; }
   .faculty-attendance-bulk-actions .btn { width: 100%; }
-  .faculty-attendance-status-select { min-width: 112px; width: 100%; max-width: 150px; }
+  .faculty-attendance-status-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+  }
+  .faculty-attendance-status-button {
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+  .faculty-attendance-save-hint { width: 100%; }
   .academic-calendar-layout { grid-template-columns: minmax(0, 1fr) !important; }
   .academic-calendar-board { padding: 12px !important; }
   .academic-calendar-board > div:first-child {
