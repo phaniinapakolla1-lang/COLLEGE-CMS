@@ -440,7 +440,7 @@ export const AttendanceReportsPage: React.FC = () => {
           'Class / Section',
           ...bulkMatrix.subjects.map((s) => `${s.subject_code} (%)`),
           'Total Marks',
-          'P / L / A',
+          'P / L / A / OD',
           'Overall %',
           'Status',
         ],
@@ -455,7 +455,7 @@ export const AttendanceReportsPage: React.FC = () => {
               return st ? `${st.pct}% (${st.present + st.late}/${st.conducted})` : '—';
             }),
             r.totalConducted,
-            `${r.totalPresent}/${r.totalLate}/${r.totalAbsent}`,
+            `${r.totalPresent}/${r.totalLate}/${r.totalAbsent}/${r.totalOD}`,
             `${r.overallPct}%`,
             r.shortage ? 'SHORTAGE (<75%)' : 'OK',
           ]),
@@ -466,7 +466,7 @@ export const AttendanceReportsPage: React.FC = () => {
             'All Filtered',
             ...bulkMatrix.subjects.map((s) => `${subjectAvgMap[s.subject_id] ?? 0}%`),
             overall.totalMarks,
-            `${overall.totalPresent}/${overall.totalLate}/${overall.totalAbsent}`,
+            `${overall.totalPresent}/${overall.totalLate}/${overall.totalAbsent}/${overall.totalOD}`,
             `${overall.overallPct}%`,
             overall.overallPct >= 75 ? 'OK' : 'SHORTAGE (<75%)',
           ],
@@ -477,7 +477,7 @@ export const AttendanceReportsPage: React.FC = () => {
       return {
         title: 'Student-Wise Attendance Report',
         fileStem: 'attendance-by-student',
-        headers: ['Roll No', 'Permanent HTN', 'Student Name', 'Class / Section', 'Conducted', 'Present', 'Late', 'Absent', 'Attendance %', 'Status'],
+        headers: ['Roll No', 'Permanent HTN', 'Student Name', 'Class / Section', 'Conducted', 'Present', 'Late', 'Absent', 'OD', 'Attendance %', 'Status'],
         rows: [
           ...studentRows.map((r) => [
             r.roll_no,
@@ -488,10 +488,11 @@ export const AttendanceReportsPage: React.FC = () => {
             r.present,
             r.late,
             r.absent,
+            r.od,
             `${r.pct}%`,
             r.shortage ? 'SHORTAGE (<75%)' : 'OK',
           ]),
-          ['OVERALL', '—', `${overall.uniqueStudents} Students`, 'All Filtered', overall.totalMarks, overall.totalPresent, overall.totalLate, overall.totalAbsent, `${overall.overallPct}%`, overall.overallPct >= 75 ? 'OK' : 'SHORTAGE (<75%)'],
+          ['OVERALL', '—', `${overall.uniqueStudents} Students`, 'All Filtered', overall.totalMarks, overall.totalPresent, overall.totalLate, overall.totalAbsent, overall.totalOD, `${overall.overallPct}%`, overall.overallPct >= 75 ? 'OK' : 'SHORTAGE (<75%)'],
         ],
       };
     }
@@ -499,7 +500,7 @@ export const AttendanceReportsPage: React.FC = () => {
       return {
         title: 'Class-Wise Attendance Summary',
         fileStem: 'attendance-by-class',
-        headers: ['Class / Section', 'Students', 'Conducted Sessions', 'Present Marks', 'Late Marks', 'Absent Marks', 'Average %', 'Students <75%'],
+        headers: ['Class / Section', 'Students', 'Conducted Sessions', 'Present Marks', 'Late Marks', 'Absent Marks', 'OD Marks', 'Average %', 'Students <75%'],
         rows: [
           ...classRows.map((r) => [
             r.class_label,
@@ -508,10 +509,11 @@ export const AttendanceReportsPage: React.FC = () => {
             r.present,
             r.late,
             r.absent,
+            r.od,
             `${r.avg_pct}%`,
             r.shortage_students,
           ]),
-          ['OVERALL TOTAL', overall.uniqueStudents, overall.uniqueSessions, overall.totalPresent, overall.totalLate, overall.totalAbsent, `${overall.overallPct}%`, overall.shortageStudents],
+          ['OVERALL TOTAL', overall.uniqueStudents, overall.uniqueSessions, overall.totalPresent, overall.totalLate, overall.totalAbsent, overall.totalOD, `${overall.overallPct}%`, overall.shortageStudents],
         ],
       };
     }
@@ -519,7 +521,7 @@ export const AttendanceReportsPage: React.FC = () => {
       return {
         title: 'Subject-Wise Attendance Summary',
         fileStem: 'attendance-by-subject',
-        headers: ['Subject Code', 'Subject Name', 'Type', 'Conducted Sessions', 'Present Marks', 'Late Marks', 'Absent Marks', 'Average %'],
+        headers: ['Subject Code', 'Subject Name', 'Type', 'Conducted Sessions', 'Present Marks', 'Late Marks', 'Absent Marks', 'OD Marks', 'Average %'],
         rows: [
           ...subjectRows.map((r) => [
             r.subject_code,
@@ -531,14 +533,14 @@ export const AttendanceReportsPage: React.FC = () => {
             r.absent,
             `${r.avg_pct}%`,
           ]),
-          ['OVERALL', `${subjectRows.length} Subjects`, 'ALL', overall.uniqueSessions, overall.totalPresent, overall.totalLate, overall.totalAbsent, `${overall.overallPct}%`],
+          ['OVERALL', `${subjectRows.length} Subjects`, 'ALL', overall.uniqueSessions, overall.totalPresent, overall.totalLate, overall.totalAbsent, overall.totalOD, `${overall.overallPct}%`],
         ],
       };
     }
     return {
       title: 'Date-Wise Session Attendance Register',
       fileStem: 'attendance-by-date',
-      headers: ['Date', 'Slot', 'Class / Section', 'Subject', 'Present', 'Late', 'Absent', 'Total Marked', 'Attendance %'],
+      headers: ['Date', 'Slot', 'Class / Section', 'Subject', 'Present', 'Late', 'Absent', 'OD', 'Total Marked', 'Attendance %'],
       rows: [
         ...dateRows.map((r) => [
           r.session_date,
@@ -548,10 +550,11 @@ export const AttendanceReportsPage: React.FC = () => {
           r.present,
           r.late,
           r.absent,
+          r.od,
           r.total_marked,
           `${r.pct}%`,
         ]),
-        ['OVERALL', `${overall.uniqueSessions} Sessions`, 'All Filtered', 'All Subjects', overall.totalPresent, overall.totalLate, overall.totalAbsent, overall.totalMarks, `${overall.overallPct}%`],
+        ['OVERALL', `${overall.uniqueSessions} Sessions`, 'All Filtered', 'All Subjects', overall.totalPresent, overall.totalLate, overall.totalAbsent, overall.totalOD, overall.totalMarks, `${overall.overallPct}%`],
       ],
     };
   };
@@ -640,7 +643,7 @@ export const AttendanceReportsPage: React.FC = () => {
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {tab === 'monthly'
               ? `${monthlyRegister.totals.present} P · ${monthlyRegister.totals.late} L · ${monthlyRegister.totals.absent} A · ${monthlyRegister.totals.od} OD (${monthlyRegister.totals.conducted} marks)`
-              : `${overall.totalPresent} P · ${overall.totalLate} L · ${overall.totalAbsent} A (${overall.totalMarks} marks)`}
+              : `${overall.totalPresent} P · ${overall.totalLate} L · ${overall.totalAbsent} A · ${overall.totalOD} OD (${overall.totalMarks} marks)`}
           </div>
         </div>
         <div className="kpi-card">
@@ -854,7 +857,7 @@ export const AttendanceReportsPage: React.FC = () => {
                       {sub.subject_code}
                     </th>
                   ))}
-                  <th>P / L / A</th>
+                  <th>P / L / A / OD</th>
                   <th>Exact Overall %</th>
                   <th>Status</th>
                 </tr>
@@ -868,7 +871,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   </tr>
                 ) : (
                   bulkMatrix.rows.map((r) => (
-                    <tr key={r.student_id}>
+                    <tr key={r.scope_key}>
                       <td className="mono">{r.roll_no}</td>
                       <td className="mono">{r.permanent_htn || '—'}</td>
                       <td style={{ fontWeight: 600 }}>{r.student_name}</td>
@@ -880,7 +883,7 @@ export const AttendanceReportsPage: React.FC = () => {
                             {st ? (
                               <div>
                                 <strong style={{ color: st.pct >= 75 ? 'var(--success)' : 'var(--danger)' }}>{st.pct}%</strong>
-                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{st.present + st.late}/{st.conducted}</div>
+                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{st.present + st.od + (lateCountsAsPresent ? st.late : 0)}/{st.conducted}</div>
                               </div>
                             ) : (
                               '—'
@@ -888,7 +891,7 @@ export const AttendanceReportsPage: React.FC = () => {
                           </td>
                         );
                       })}
-                      <td className="mono">{r.totalPresent} / {r.totalLate} / {r.totalAbsent}</td>
+                      <td className="mono">{r.totalPresent} / {r.totalLate} / {r.totalAbsent} / {r.totalOD}</td>
                       <td className="mono">
                         <strong style={{ color: r.overallPct >= 75 ? 'var(--success)' : 'var(--danger)' }}>{r.overallPct}%</strong>
                       </td>
@@ -910,7 +913,7 @@ export const AttendanceReportsPage: React.FC = () => {
                         {subjectAvgMap[sub.subject_id] ?? 0}%
                       </td>
                     ))}
-                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td className="mono">{overall.overallPct}%</td>
                     <td>
                       <span className={`badge ${overall.overallPct >= 75 ? 'badge-success' : 'badge-danger'}`}>
@@ -927,19 +930,19 @@ export const AttendanceReportsPage: React.FC = () => {
         {tab === 'student' && (
           <div className="erp-table-wrap">
             <table className="erp-table">
-              <thead><tr><th>Roll No</th><th>Permanent HTN</th><th>Student</th><th>Class / Section</th><th>Conducted</th><th>P / L / A</th><th>Attendance %</th><th>Status</th></tr></thead>
+              <thead><tr><th>Roll No</th><th>Permanent HTN</th><th>Student</th><th>Class / Section</th><th>Conducted</th><th>P / L / A / OD</th><th>Attendance %</th><th>Status</th></tr></thead>
               <tbody>
                 {studentRows.length === 0 ? (
                   <tr><td colSpan={8} style={{ color: 'var(--text-muted)' }}>No student attendance records match the selected filters.</td></tr>
                 ) : (
                   studentRows.map((r) => (
-                    <tr key={r.student_id}>
+                    <tr key={r.scope_key}>
                       <td className="mono">{r.roll_no}</td>
                       <td className="mono">{r.permanent_htn || '—'}</td>
                       <td style={{ fontWeight: 600 }}>{r.student_name}</td>
                       <td>{r.class_label}</td>
                       <td className="mono">{r.conducted}</td>
-                      <td className="mono">{r.present} / {r.late} / {r.absent}</td>
+                      <td className="mono">{r.present} / {r.late} / {r.absent} / {r.od}</td>
                       <td className="mono"><strong>{r.pct}%</strong></td>
                       <td>
                         <span className={`badge ${r.shortage ? 'badge-danger' : 'badge-success'}`}>
@@ -955,7 +958,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <tr style={{ fontWeight: 700, background: 'var(--surface-alt)' }}>
                     <td colSpan={4}>Overall Attendance Total ({overall.uniqueStudents} Students)</td>
                     <td className="mono">{overall.totalMarks}</td>
-                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td className="mono">{overall.overallPct}%</td>
                     <td>
                       <span className={`badge ${overall.overallPct >= 75 ? 'badge-success' : 'badge-danger'}`}>
@@ -972,7 +975,7 @@ export const AttendanceReportsPage: React.FC = () => {
         {tab === 'class' && (
           <div className="erp-table-wrap">
             <table className="erp-table">
-              <thead><tr><th>Class / Section</th><th>Students</th><th>Sessions</th><th>P / L / A Marks</th><th>Average %</th><th>Students &lt;75%</th></tr></thead>
+              <thead><tr><th>Class / Section</th><th>Students</th><th>Sessions</th><th>P / L / A / OD Marks</th><th>Average %</th><th>Students &lt;75%</th></tr></thead>
               <tbody>
                 {classRows.length === 0 ? (
                   <tr><td colSpan={6} style={{ color: 'var(--text-muted)' }}>No class attendance records match the selected filters.</td></tr>
@@ -982,7 +985,7 @@ export const AttendanceReportsPage: React.FC = () => {
                       <td style={{ fontWeight: 600 }}>{r.class_label}</td>
                       <td className="mono">{r.student_count}</td>
                       <td className="mono">{r.conducted_sessions}</td>
-                      <td className="mono">{r.present} / {r.late} / {r.absent}</td>
+                      <td className="mono">{r.present} / {r.late} / {r.absent} / {r.od}</td>
                       <td><span className={`badge ${r.avg_pct >= 75 ? 'badge-success' : 'badge-danger'}`}>{r.avg_pct}%</span></td>
                       <td className="mono">{r.shortage_students}</td>
                     </tr>
@@ -995,7 +998,7 @@ export const AttendanceReportsPage: React.FC = () => {
                     <td>Overall Total</td>
                     <td className="mono">{overall.uniqueStudents}</td>
                     <td className="mono">{overall.uniqueSessions}</td>
-                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td><span className={`badge ${overall.overallPct >= 75 ? 'badge-success' : 'badge-danger'}`}>{overall.overallPct}%</span></td>
                     <td className="mono">{overall.shortageStudents}</td>
                   </tr>
@@ -1008,7 +1011,7 @@ export const AttendanceReportsPage: React.FC = () => {
         {tab === 'subject' && (
           <div className="erp-table-wrap">
             <table className="erp-table">
-              <thead><tr><th>Code</th><th>Subject</th><th>Type</th><th>Sessions</th><th>P / L / A Marks</th><th>Average %</th></tr></thead>
+              <thead><tr><th>Code</th><th>Subject</th><th>Type</th><th>Sessions</th><th>P / L / A / OD Marks</th><th>Average %</th></tr></thead>
               <tbody>
                 {subjectRows.length === 0 ? (
                   <tr><td colSpan={6} style={{ color: 'var(--text-muted)' }}>No subject attendance records match the selected filters.</td></tr>
@@ -1019,7 +1022,7 @@ export const AttendanceReportsPage: React.FC = () => {
                       <td style={{ fontWeight: 600 }}>{r.subject_name}</td>
                       <td><span className="badge">{r.subject_type.toUpperCase()}</span></td>
                       <td className="mono">{r.conducted_sessions}</td>
-                      <td className="mono">{r.present} / {r.late} / {r.absent}</td>
+                      <td className="mono">{r.present} / {r.late} / {r.absent} / {r.od}</td>
                       <td><span className={`badge ${r.avg_pct >= 75 ? 'badge-success' : 'badge-danger'}`}>{r.avg_pct}%</span></td>
                     </tr>
                   ))
@@ -1030,7 +1033,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <tr style={{ fontWeight: 700, background: 'var(--surface-alt)' }}>
                     <td colSpan={3}>Overall Total ({subjectRows.length} Subjects)</td>
                     <td className="mono">{overall.uniqueSessions}</td>
-                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td><span className={`badge ${overall.overallPct >= 75 ? 'badge-success' : 'badge-danger'}`}>{overall.overallPct}%</span></td>
                   </tr>
                 </tfoot>
@@ -1082,7 +1085,7 @@ export const AttendanceReportsPage: React.FC = () => {
         {tab === 'date' && (
           <div className="erp-table-wrap">
             <table className="erp-table">
-              <thead><tr><th>Date</th><th>Slot</th><th>Class / Section</th><th>Subject</th><th>P / L / A</th><th>Marked</th><th>Attendance %</th></tr></thead>
+              <thead><tr><th>Date</th><th>Slot</th><th>Class / Section</th><th>Subject</th><th>P / L / A / OD</th><th>Marked</th><th>Attendance %</th></tr></thead>
               <tbody>
                 {dateRows.length === 0 ? (
                   <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No date-wise sessions match the selected filters.</td></tr>
@@ -1093,7 +1096,7 @@ export const AttendanceReportsPage: React.FC = () => {
                       <td className="mono">Slot {r.slot_no}</td>
                       <td>{r.class_label}</td>
                       <td style={{ fontWeight: 600 }}>{r.subject_label}</td>
-                      <td className="mono">{r.present} / {r.late} / {r.absent}</td>
+                      <td className="mono">{r.present} / {r.late} / {r.absent} / {r.od}</td>
                       <td className="mono">{r.total_marked}</td>
                       <td><span className={`badge ${r.pct >= 75 ? 'badge-success' : 'badge-danger'}`}>{r.pct}%</span></td>
                     </tr>
@@ -1104,7 +1107,7 @@ export const AttendanceReportsPage: React.FC = () => {
                 <tfoot>
                   <tr style={{ fontWeight: 700, background: 'var(--surface-alt)' }}>
                     <td colSpan={4}>Overall Total ({overall.uniqueSessions} Sessions)</td>
-                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td className="mono">{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td className="mono">{overall.totalMarks}</td>
                     <td><span className={`badge ${overall.overallPct >= 75 ? 'badge-success' : 'badge-danger'}`}>{overall.overallPct}%</span></td>
                   </tr>
@@ -1138,8 +1141,8 @@ export const AttendanceReportsPage: React.FC = () => {
             <div className="k-val">{printMode === 'monthly_register' ? monthlyRegister.totals.uniqueSessions : overall.uniqueSessions}</div>
           </div>
           <div className="attendance-print-kpi">
-            <div className="k-label">P / L / A Marks</div>
-            <div className="k-val">{printMode === 'monthly_register' ? `${monthlyRegister.totals.present} / ${monthlyRegister.totals.late} / ${monthlyRegister.totals.absent} / ${monthlyRegister.totals.od} OD` : `${overall.totalPresent} / ${overall.totalLate} / ${overall.totalAbsent}`}</div>
+            <div className="k-label">P / L / A / OD Marks</div>
+            <div className="k-val">{printMode === 'monthly_register' ? `${monthlyRegister.totals.present} / ${monthlyRegister.totals.late} / ${monthlyRegister.totals.absent} / ${monthlyRegister.totals.od} OD` : `${overall.totalPresent} / ${overall.totalLate} / ${overall.totalAbsent} / ${overall.totalOD}`}</div>
           </div>
           <div className="attendance-print-kpi">
             <div className="k-label">Shortage (&lt;75%)</div>
@@ -1160,9 +1163,9 @@ export const AttendanceReportsPage: React.FC = () => {
                 {monthlyRegister.rows.length === 0 ? (
                   <tr><td colSpan={10 + monthlyRegister.days.length}>No attendance entries found for this month and the selected filters.</td></tr>
                 ) : monthlyRegister.rows.map((row) => (
-                  <tr key={'pmr-' + row.student_id}>
+                  <tr key={'pmr-' + row.scope_key}>
                     <td>{row.roll_no}</td><td>{row.student_name}</td><td>{row.class_label}</td>
-                    {monthlyRegister.days.map((day) => <td key={'pmrc-' + row.student_id + '-' + day} style={{ textAlign: 'center', padding: '2px 1px', fontSize: '6pt' }}>{formatMonthlyDay(row.days[day])}</td>)}
+                    {monthlyRegister.days.map((day) => <td key={'pmrc-' + row.scope_key + '-' + day} style={{ textAlign: 'center', padding: '2px 1px', fontSize: '6pt' }}>{formatMonthlyDay(row.days[day])}</td>)}
                     <td>{row.attendanceDays}</td><td>{row.conducted}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.od}</td><td><strong>{row.pct}%</strong></td>
                   </tr>
                 ))}
@@ -1186,7 +1189,7 @@ export const AttendanceReportsPage: React.FC = () => {
                 {studentRows.length === 0 ? (
                   <tr><td colSpan={9}>No student attendance entries found for the selected date range.</td></tr>
                 ) : studentRows.map((row) => (
-                  <tr key={'daily-print-student-' + row.student_id}>
+                  <tr key={'daily-print-student-' + row.scope_key}>
                     <td>{row.roll_no}</td><td>{row.permanent_htn || '—'}</td><td>{row.student_name}</td><td>{row.class_label}</td>
                     <td>{row.conducted}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td><strong>{row.pct}%</strong></td>
                   </tr>
@@ -1217,14 +1220,14 @@ export const AttendanceReportsPage: React.FC = () => {
               <p>No student attendance records match the selected filters.</p>
             ) : (
               bulkMatrix.rows.map((stu) => (
-                <div key={`slip-${stu.student_id}`} className="attendance-bulk-slip">
+                <div key={`slip-${stu.scope_key}`} className="attendance-bulk-slip">
                   <div className="attendance-bulk-slip-head">
                     <div>
                       <strong>{stu.student_name}</strong> · Roll: <span>{stu.roll_no}</span>
                       {stu.permanent_htn ? ` · HTN: ${stu.permanent_htn}` : ''} · {stu.class_label}
                     </div>
                     <div>
-                      <strong>Overall: {stu.overallPct}%</strong> ({stu.totalPresent + stu.totalLate}/{stu.totalConducted}) ·{' '}
+                      <strong>Overall: {stu.overallPct}%</strong> ({stu.totalPresent + stu.totalOD + (lateCountsAsPresent ? stu.totalLate : 0)}/{stu.totalConducted}) ·{' '}
                       <strong>{stu.shortage ? 'SHORTAGE (<75%)' : 'ELIGIBLE (≥75%)'}</strong>
                     </div>
                   </div>
@@ -1234,7 +1237,7 @@ export const AttendanceReportsPage: React.FC = () => {
                         <th style={{ width: '16%' }}>Code</th>
                         <th style={{ width: '40%' }}>Subject</th>
                         <th style={{ width: '12%' }}>Conducted</th>
-                        <th style={{ width: '18%' }}>P / L / A</th>
+                        <th style={{ width: '18%' }}>P / L / A / OD</th>
                         <th style={{ width: '14%' }}>Exact %</th>
                       </tr>
                     </thead>
@@ -1244,11 +1247,11 @@ export const AttendanceReportsPage: React.FC = () => {
                         .map((sub) => {
                           const st = stu.subjectStats[sub.subject_id];
                           return (
-                            <tr key={`slip-row-${stu.student_id}-${sub.subject_id}`}>
+                            <tr key={`slip-row-${stu.scope_key}-${sub.subject_id}`}>
                               <td>{sub.subject_code}</td>
                               <td>{sub.subject_name}</td>
                               <td>{st.conducted}</td>
-                              <td>{st.present} / {st.late} / {st.absent}</td>
+                              <td>{st.present} / {st.late} / {st.absent} / {st.od}</td>
                               <td><strong>{st.pct}%</strong></td>
                             </tr>
                           );
@@ -1258,7 +1261,7 @@ export const AttendanceReportsPage: React.FC = () => {
                       <tr>
                         <td colSpan={2}>Student Overall Exact Attendance</td>
                         <td>{stu.totalConducted}</td>
-                        <td>{stu.totalPresent} / {stu.totalLate} / {stu.totalAbsent}</td>
+                        <td>{stu.totalPresent} / {stu.totalLate} / {stu.totalAbsent} / {stu.totalOD}</td>
                         <td>{stu.overallPct}%</td>
                       </tr>
                     </tfoot>
@@ -1287,13 +1290,13 @@ export const AttendanceReportsPage: React.FC = () => {
                 {bulkMatrix.rows.length === 0 ? (
                   <tr><td colSpan={5 + bulkMatrix.subjects.length}>No bulk student records match the selected filters.</td></tr>
                 ) : bulkMatrix.rows.map((r) => (
-                  <tr key={`pmb-${r.student_id}`}>
+                  <tr key={`pmb-${r.scope_key}`}>
                     <td>{r.roll_no}</td>
                     <td>{r.permanent_htn || '—'}</td>
                     <td>{r.student_name}</td>
                     {bulkMatrix.subjects.map((sub) => {
                       const st = r.subjectStats[sub.subject_id];
-                      return <td key={`pmc-${r.student_id}-${sub.subject_id}`}>{st ? `${st.pct}%` : '—'}</td>;
+                      return <td key={`pmc-${r.scope_key}-${sub.subject_id}`}>{st ? `${st.pct}%` : '—'}</td>;
                     })}
                     <td><strong>{r.overallPct}%</strong></td>
                     <td>{r.shortage ? 'SHORTAGE' : 'OK'}</td>
@@ -1321,7 +1324,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <th style={{ width: '30%' }}>Class / Section</th>
                   <th style={{ width: '12%' }}>Students</th>
                   <th style={{ width: '12%' }}>Sessions</th>
-                  <th style={{ width: '20%' }}>P / L / A</th>
+                  <th style={{ width: '20%' }}>P / L / A / OD</th>
                   <th style={{ width: '13%' }}>Average %</th>
                   <th style={{ width: '13%' }}>&lt;75% Count</th>
                 </tr>
@@ -1346,7 +1349,7 @@ export const AttendanceReportsPage: React.FC = () => {
                     <td>Overall Total</td>
                     <td>{overall.uniqueStudents}</td>
                     <td>{overall.uniqueSessions}</td>
-                    <td>{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td>{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td>{overall.overallPct}%</td>
                     <td>{overall.shortageStudents}</td>
                   </tr>
@@ -1362,7 +1365,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <th style={{ width: '33%' }}>Subject</th>
                   <th style={{ width: '12%' }}>Type</th>
                   <th style={{ width: '11%' }}>Sessions</th>
-                  <th style={{ width: '18%' }}>P / L / A</th>
+                  <th style={{ width: '18%' }}>P / L / A / OD</th>
                   <th style={{ width: '13%' }}>Average %</th>
                 </tr>
               </thead>
@@ -1385,7 +1388,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <tr>
                     <td colSpan={3}>Overall Total ({subjectRows.length} Subjects)</td>
                     <td>{overall.uniqueSessions}</td>
-                    <td>{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent}</td>
+                    <td>{overall.totalPresent} / {overall.totalLate} / {overall.totalAbsent} / {overall.totalOD}</td>
                     <td>{overall.overallPct}%</td>
                   </tr>
                 </tfoot>
@@ -1401,7 +1404,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <th style={{ width: '21%' }}>Student Name</th>
                   <th style={{ width: '16%' }}>Class</th>
                   <th style={{ width: '8%' }}>Cond.</th>
-                  <th style={{ width: '12%' }}>P / L / A</th>
+                  <th style={{ width: '12%' }}>P / L / A / OD</th>
                   <th style={{ width: '9%' }}>%</th>
                   <th style={{ width: '11%' }}>Status</th>
                 </tr>
@@ -1410,13 +1413,13 @@ export const AttendanceReportsPage: React.FC = () => {
                 {studentRows.length === 0 ? (
                   <tr><td colSpan={8}>No student attendance records match the selected filters.</td></tr>
                 ) : studentRows.map((r) => (
-                  <tr key={`p-stu-${r.student_id}`}>
+                  <tr key={`p-stu-${r.scope_key}`}>
                     <td>{r.roll_no}</td>
                     <td>{r.permanent_htn || '—'}</td>
                     <td>{r.student_name}</td>
                     <td>{r.class_label}</td>
                     <td>{r.conducted}</td>
-                    <td>{r.present}/{r.late}/{r.absent}</td>
+                    <td>{r.present}/{r.late}/{r.absent}/{r.od}</td>
                     <td><strong>{r.pct}%</strong></td>
                     <td>{r.shortage ? 'SHORTAGE' : 'OK'}</td>
                   </tr>
@@ -1427,7 +1430,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <tr>
                     <td colSpan={4}>Overall Total ({overall.uniqueStudents} Students)</td>
                     <td>{overall.totalMarks}</td>
-                    <td>{overall.totalPresent}/{overall.totalLate}/{overall.totalAbsent}</td>
+                    <td>{overall.totalPresent}/{overall.totalLate}/{overall.totalAbsent}/{overall.totalOD}</td>
                     <td>{overall.overallPct}%</td>
                     <td>{overall.overallPct >= 75 ? 'OK' : 'SHORTAGE'}</td>
                   </tr>
@@ -1443,7 +1446,7 @@ export const AttendanceReportsPage: React.FC = () => {
                   <th style={{ width: '9%' }}>Slot</th>
                   <th style={{ width: '19%' }}>Class / Section</th>
                   <th style={{ width: '27%' }}>Subject</th>
-                  <th style={{ width: '13%' }}>P / L / A</th>
+                  <th style={{ width: '13%' }}>P / L / A / OD</th>
                   <th style={{ width: '9%' }}>Marked</th>
                   <th style={{ width: '10%' }}>%</th>
                 </tr>
@@ -1457,7 +1460,7 @@ export const AttendanceReportsPage: React.FC = () => {
                     <td>Slot {r.slot_no}</td>
                     <td>{r.class_label}</td>
                     <td>{r.subject_label}</td>
-                    <td>{r.present}/{r.late}/{r.absent}</td>
+                    <td>{r.present}/{r.late}/{r.absent}/{r.od}</td>
                     <td>{r.total_marked}</td>
                     <td><strong>{r.pct}%</strong></td>
                   </tr>
@@ -1467,7 +1470,7 @@ export const AttendanceReportsPage: React.FC = () => {
                 <tfoot>
                   <tr>
                     <td colSpan={4}>Overall Total ({overall.uniqueSessions} Sessions)</td>
-                    <td>{overall.totalPresent}/{overall.totalLate}/{overall.totalAbsent}</td>
+                    <td>{overall.totalPresent}/{overall.totalLate}/{overall.totalAbsent}/{overall.totalOD}</td>
                     <td>{overall.totalMarks}</td>
                     <td>{overall.overallPct}%</td>
                   </tr>
