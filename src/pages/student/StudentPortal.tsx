@@ -589,7 +589,7 @@ export const StudentAttendancePage: React.FC = () => {
       {attTab === 'summary' && (
         <div className="card no-print" style={{ padding: 0, overflow: 'hidden', marginBottom: 20 }}>
           <div className="erp-table-wrap"><table className="erp-table">
-            <thead><tr><th>Subject</th><th>Type</th><th>Conducted</th><th>Cancelled</th><th>Present / Late / Absent</th><th>Progress</th><th>Percentage</th></tr></thead>
+            <thead><tr><th>Subject</th><th>Type</th><th>Conducted</th><th>Cancelled</th><th>Present / Late / Absent / OD</th><th>Progress</th><th>Percentage</th></tr></thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No attendance sessions recorded for you yet.</td></tr>
@@ -613,7 +613,7 @@ export const StudentAttendancePage: React.FC = () => {
                   <td colSpan={2}>Overall Attendance Total</td>
                   <td className="mono">{totalConducted}</td>
                   <td className="mono">{totalCancelled}</td>
-                  <td className="mono">{totalPresent} / {totalLate} / {totalAbsent}</td>
+                  <td className="mono">{totalPresent} / {totalLate} / {totalAbsent} / {totalOD}</td>
                   <td><div className="progress-track"><div className="progress-fill" style={{ width: `${overallPct}%` }} /></div></td>
                   <td><span className={`badge ${overallPct >= 75 ? 'badge-success' : 'badge-danger'}`}>{overallPct}%</span></td>
                 </tr>
