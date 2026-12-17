@@ -297,7 +297,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
     });
   }, [reports, filters, search]);
 
-  const selectedAssignment = filteredReports.find((r) => r.id === selectedAssignmentId) || filteredReports[0] || null;
+  const selectedAssignment = selectedAssignmentId === '__closed__' ? null : (filteredReports.find((r) => r.id === selectedAssignmentId) || filteredReports[0] || null);
   const studentRows = useMemo(() => {
     if (!selectedAssignment) return [];
     const q = studentSearch.trim().toLowerCase();
@@ -414,11 +414,11 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           <div className="assignment-analytics-actions no-print">
             <button type="button" className="btn" onClick={exportStudentRecords}><Download size={14} /> Export Student Records</button>
             <button type="button" className="btn" onClick={() => window.print()}><Printer size={14} /> Print Records</button>
-            <button type="button" className="btn" aria-label="Close student record detail" onClick={() => setSelectedAssignmentId('')}><X size={15} /></button>
+            <button type="button" className="btn" aria-label="Close student record detail" onClick={() => setSelectedAssignmentId('__closed__')}><X size={15} /></button>
           </div>
         </div>
         <div className="assignment-analytics-detail-kpis">
-          <div><strong>{selectedAssignment.enrolledCount}</strong><span>Expected students</span></div>
+          <div><strong>{selectedAssignment.enrolledCount}</strong><span>Students tracked</span></div>
           <div><strong>{selectedAssignment.submittedCount}</strong><span>Submitted</span></div>
           <div><strong>{selectedAssignment.gradedCount}</strong><span>Graded</span></div>
           <div><strong>{selectedAssignment.publishedCount}</strong><span>Marks published</span></div>
@@ -438,10 +438,10 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
             <td>{s.enrollmentMatched ? <span className="badge badge-success">Enrolled</span> : <span className="badge badge-warn">Submission without matched enrollment</span>}</td>
           </tr>)}{studentRows.length === 0 && <tr><td colSpan={11}>No student records match this filter.</td></tr>}</tbody>
         </table></div>
-        <div className="assignment-analytics-footnote">Submission % = submitted latest versions ÷ enrolled students on the assignment date. Grading % and Published % use submitted work as their denominator. Average Marks % includes only the latest submission versions with marks for that same version. Missing records are not treated as submitted or graded.</div>
+        <div className="assignment-analytics-footnote">Submission % = students with a latest submitted version ÷ unique student records tracked for this assignment. The denominator includes students in the section's enrollment period on the assignment date plus any student who has a submission record but no matching historical enrollment; those unmatched records are flagged. Grading % and Published % use submitted work as their denominator. Average Marks % includes only latest submission versions with marks for that same version.</div>
       </section>}
 
-      <div className="assignment-analytics-footnote no-print">Admin read-only report. It does not edit faculty assignments, submissions or marks. Historic students are included when the enrollment record shows that they belonged to the section on the assignment date.</div>
+      <div className="assignment-analytics-footnote no-print">Admin read-only report. It does not edit faculty assignments, submissions or marks. Historic students are included when their enrollment overlapped the assignment date. Submission records with no matching historical enrollment are still shown and flagged for Admin review.</div>
     </div>
   );
 };
