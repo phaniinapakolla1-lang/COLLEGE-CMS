@@ -25,3 +25,12 @@ jobs:
         run: npm test
       - name: Type-check and production build
         run: npm run build
+      - name: Package tracked source
+        run: git archive --format=zip --output=College-ERP-Final-Source.zip HEAD
+      - name: Upload final source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: College-ERP-Final-Source
+          path: College-ERP-Final-Source.zip
+          if-no-files-found: error
+          retention-days: 7
