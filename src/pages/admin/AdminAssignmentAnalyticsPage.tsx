@@ -98,7 +98,8 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
       const discontinuedDay = dateOnly(studentProfile?.discontinued_at);
       const graduatedDay = dateOnly(studentProfile?.graduated_at);
       const started = !enrolledDay || enrolledDay <= assignedDay;
-      const notPromotedYet = !promotedDay || promotedDay >= assignedDay;
+      const enrollmentIsClosedByPromotion = enrollment.enrollment_status === 'promoted' || enrollment.enrollment_status === 'detained';
+      const notPromotedYet = !enrollmentIsClosedByPromotion || !promotedDay || promotedDay >= assignedDay;
       const notDiscontinuedYet = !discontinuedDay || discontinuedDay >= assignedDay;
       const notGraduatedYet = !graduatedDay || graduatedDay >= assignedDay;
       if (started && notPromotedYet && notDiscontinuedYet && notGraduatedYet) {
