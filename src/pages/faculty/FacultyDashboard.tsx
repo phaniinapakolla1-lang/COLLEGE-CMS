@@ -445,6 +445,7 @@ export const FacultyAttendancePage: React.FC = () => {
         <span className="badge badge-danger">Absent: {absentCount}</span>
         <span className="badge badge-warn">Late: {lateCount}</span>
         <span className="badge">Showing {filtered.length} of {roster.length}</span>
+        <span className="faculty-attendance-save-hint">Select each student&apos;s status, then save once.</span>
         {savedMsg && <span className="badge badge-success">{savedMsg}</span>}
       </div>
 
@@ -461,12 +462,6 @@ export const FacultyAttendancePage: React.FC = () => {
             <option value="late">Late</option>
             <option value="od">On Duty</option>
           </select>
-          <div className="faculty-attendance-bulk-actions">
-            <span>Set visible:</span>
-            <button type="button" className="btn" onClick={() => markFilteredStatus('present')} disabled={!filtered.some((student) => student.status !== 'od')}>Present</button>
-            <button type="button" className="btn" onClick={() => markFilteredStatus('absent')} disabled={!filtered.some((student) => student.status !== 'od')}>Absent</button>
-            <button type="button" className="btn" onClick={() => markFilteredStatus('late')} disabled={!filtered.some((student) => student.status !== 'od')}>Late</button>
-          </div>
         </div>
         <div className="erp-table-wrap"><table className="erp-table">
           <thead><tr><th>#</th><th>Student Name</th><th>Mark Status</th></tr></thead>
@@ -482,16 +477,20 @@ export const FacultyAttendancePage: React.FC = () => {
                     {s.status === 'od' ? (
                       <span className="badge badge-primary" style={{ padding: '6px 12px' }}>OD (Approved)</span>
                     ) : (
-                      <select
-                        aria-label={`Attendance status for ${s.name}`}
-                        value={s.status}
-                        onChange={(e) => setStatus(s.id, e.target.value as AttStatus)}
-                        className="faculty-attendance-status-select"
-                      >
-                        <option value="present">Present</option>
-                        <option value="absent">Absent</option>
-                        <option value="late">Late</option>
-                      </select>
+                      <div className="faculty-attendance-status-actions" role="group" aria-label={`Mark attendance for ${s.name}`}>
+                        {(['present', 'absent', 'late'] as const).map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            className={`btn faculty-attendance-status-button ${s.status === status ? `is-${status}` : ''}`}
+                            aria-pressed={s.status === status}
+                            aria-label={`${status.charAt(0).toUpperCase() + status.slice(1)} — ${s.name}`}
+                            onClick={() => setStatus(s.id, status)}
+                          >
+                            {status.charAt(0).toUpperCase() + status.slice(1)}
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </td>
                 </tr>
