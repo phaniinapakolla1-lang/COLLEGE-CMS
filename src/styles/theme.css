@@ -4621,7 +4621,7 @@ html, body, #root {
   border: 1px dashed var(--border-strong);
   border-radius: 8px;
 }
-@page assignment-analytics { size: A4 landscape; margin: 7mm; }
+
 @media (max-width: 1100px) {
   .assignment-analytics-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .assignment-analytics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -4635,24 +4635,195 @@ html, body, #root {
   .assignment-analytics-student-toolbar select { width: 100%; }
   .assignment-analytics-actions { width: 100%; }
 }
-@media print {
-  .assignment-analytics-page {
-    page: assignment-analytics;
-    width: 100% !important;
-    max-width: none !important;
-    padding: 0 !important;
-    color: #0f172a !important;
-  }
-  .assignment-analytics-kpis,
-  .assignment-analytics-detail-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-  .assignment-analytics-assignment-card,
-  .assignment-analytics-detail-card { break-inside: auto !important; }
-  .assignment-analytics-table,
-  .assignment-analytics-student-table { min-width: 0 !important; font-size: 7pt !important; }
-  .assignment-analytics-page .erp-table th,
-  .assignment-analytics-page .erp-table td { padding: 3px 4px !important; font-size: 7pt !important; }
-  .assignment-analytics-progress { border: 1px solid #cbd5e1 !important; }
-  .assignment-analytics-progress span { print-color-adjust: exact !important; }
-  .assignment-analytics-muted,
-  .assignment-analytics-footnote { color: #475569 !important; }
+
+
+/* Admin Assignment Analytics — per-subject / per-section reports */
+.assignment-analytics-filter-grid input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+}
+.assignment-analytics-export-message {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.assignment-analytics-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.assignment-analytics-groups-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 2px;
+}
+.assignment-analytics-groups-heading h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  letter-spacing: -.02em;
+}
+.assignment-analytics-groups-heading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.assignment-analytics-subject-card {
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+}
+.assignment-analytics-subject-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.assignment-analytics-subject-heading h3 {
+  margin: 5px 0 4px;
+  font-size: 16px;
+}
+.assignment-analytics-subject-heading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.assignment-analytics-subject-kicker {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .035em;
+}
+.assignment-analytics-subject-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 7px;
+  align-items: baseline;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+}
+.assignment-analytics-subject-stats strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.assignment-analytics-subject-stats span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.assignment-analytics-chart-card {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 13px 14px 6px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-alt);
+}
+.assignment-analytics-chart-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  margin-bottom: 8px;
+}
+.assignment-analytics-chart-heading > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.assignment-analytics-chart-heading strong {
+  font-size: 12px;
+}
+.assignment-analytics-chart-heading span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.assignment-analytics-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.assignment-analytics-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.assignment-analytics-chart-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.assignment-analytics-chart-legend i.is-tracked { background: var(--primary); }
+.assignment-analytics-chart-legend i.is-submitted { background: var(--success); }
+.assignment-analytics-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.assignment-analytics-chart {
+  display: block;
+  max-width: none;
+}
+.assignment-analytics-chart-gridline {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.assignment-analytics-chart-axis {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+.assignment-analytics-chart-axis-label,
+.assignment-analytics-chart-axis-title,
+.assignment-analytics-chart-category,
+.assignment-analytics-chart-count {
+  fill: var(--text-muted);
+  font-family: inherit;
+}
+.assignment-analytics-chart-axis-label { font-size: 10px; }
+.assignment-analytics-chart-axis-title { font-size: 10px; font-weight: 700; }
+.assignment-analytics-chart-category { font-size: 10px; font-weight: 650; }
+.assignment-analytics-chart-count { font-size: 9px; }
+.assignment-analytics-chart-bar.is-tracked { fill: var(--primary); }
+.assignment-analytics-chart-bar.is-submitted { fill: var(--success); }
+.assignment-analytics-table-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.assignment-analytics-table-heading span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.assignment-analytics-group-table { min-width: 1120px; }
+.assignment-analytics-group-table th {
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  .assignment-analytics-subject-card { padding: 12px; }
+  .assignment-analytics-chart-card { padding: 10px 8px 4px; }
+  .assignment-analytics-chart-heading { flex-direction: column; }
+  .assignment-analytics-groups-heading { align-items: flex-start; }
 }

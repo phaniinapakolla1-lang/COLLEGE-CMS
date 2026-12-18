@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Download, Eye, Filter, Printer, RefreshCw, Search, Users, ClipboardList, CheckCircle2, Award, X } from 'lucide-react';
+import { Download, Eye, Filter, Printer, RefreshCw, Search, Users, ClipboardList, CheckCircle2, Award, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { exportToCsv, fetchAllRows, isDemoProfile, supabase } from '../../lib/supabase';
 import { normalizeRows as toRows, uniqueNonEmptyStrings as uniqueIds, chunkValues as chunk } from '../../lib/assignmentAnalyticsUtils';
+import { fetchCachedErpBranding } from '../../lib/dbCache';
+import { buildAssessmentMatrixCollectionPrintHtml, buildAssessmentMatrixModel, type AssessmentMatrixPrintSection } from '../../lib/assessmentMatrixUtils';
 
 type AnyRow = Record<string, any>;
 type StudentRecord = {
@@ -26,8 +28,10 @@ type AssignmentReport = {
   gradingPct: number | null; publishedPct: number | null; averageMarksPct: number | null;
   averageMarks: number | null;
 };
-type Filters = { department: string; programme: string; batch: string; semester: string; subject: string; faculty: string; state: string };
-const EMPTY_FILTERS: Filters = { department: 'all', programme: 'all', batch: 'all', semester: 'all', subject: 'all', faculty: 'all', state: 'all' };
+type Filters = { department: string; programme: string; batch: string; semester: string; subject: string; faculty: string; state: string; collegeCode: string; classSection: string; category: string; fromDate: string; toDate: string };
+const EMPTY_FILTERS: Filters = { department: 'all', programme: 'all', batch: 'all', semester: 'all', subject: 'all', faculty: 'all', state: 'all', collegeCode: 'all', classSection: 'all', category: 'all', fromDate: '', toDate: '' };
+type CategoryStudentStat = { category: string; students: number; submittedStudents: number; assignments: number };
+type AssignmentSubjectGroup = { key: string; subjectLabel: string; classLabel: string; departmentName: string; programmeName: string; semesterLabel: string; batchLabel: string; assignments: AssignmentReport[]; categoryStats: CategoryStudentStat[] };
 
 function firstRelation(value: any): any {
   if (!value) return null;
@@ -195,6 +199,78 @@ function makeReports(assignments: AnyRow[], profiles: AnyRow[], enrollments: Any
   });
 }
 
+const AssignmentCategoryChart: React.FC<{ stats: CategoryStudentStat[] }> = ({ stats }) => {
+  if (!stats.length) return <div className="assignment-analytics-empty">No assessment categories are available for this group.</div>;
+  const maxStudents = Math.max(1, ...stats.map((item) => item.students));
+  const tickMax = Math.max(4, Math.ceil(maxStudents / 4) * 4);
+  const chartWidth = Math.max(720, stats.length * 132);
+  const chartHeight = 270;
+  const left = 48;
+  const right = 18;
+  const top = 18;
+  const bottom = 82;
+  const plotHeight = chartHeight - top - bottom;
+  const plotWidth = chartWidth - left - right;
+  const step = plotWidth / stats.length;
+  const barWidth = Math.min(27, step * 0.25);
+  const y = (value: number) => top + plotHeight - (value / tickMax) * plotHeight;
+  const labelLines = (label: string) => {
+    const words = label.split(/\s+/);
+    const lines: string[] = [];
+    let current = '';
+    words.forEach((word) => {
+      const next = current ? current + ' ' + word : word;
+      if (next.length > 15 && current) {
+        lines.push(current);
+        current = word;
+      } else current = next;
+    });
+    if (current) lines.push(current);
+    return lines.slice(0, 3);
+  };
+  return (
+    <div className="assignment-analytics-chart-card">
+      <div className="assignment-analytics-chart-heading">
+        <div><strong>Students by assessment category</strong><span>Y-axis: Number of students · X-axis: Assessment category</span></div>
+        <div className="assignment-analytics-chart-legend"><span><i className="is-tracked" /> Students tracked</span><span><i className="is-submitted" /> Students submitted</span></div>
+      </div>
+      <div className="assignment-analytics-chart-scroll">
+        <svg className="assignment-analytics-chart" width={chartWidth} height={chartHeight} viewBox={'0 0 ' + chartWidth + ' ' + chartHeight} role="img" aria-label="Number of students tracked and submitted by assessment category">
+          {Array.from({ length: 5 }, (_, index) => {
+            const value = (tickMax / 4) * index;
+            const yy = y(value);
+            return <g key={'grid-' + index}>
+              <line x1={left} y1={yy} x2={chartWidth - right} y2={yy} className="assignment-analytics-chart-gridline" />
+              <text x={left - 9} y={yy + 4} textAnchor="end" className="assignment-analytics-chart-axis-label">{Math.round(value)}</text>
+            </g>;
+          })}
+          <line x1={left} y1={top} x2={left} y2={top + plotHeight} className="assignment-analytics-chart-axis" />
+          <line x1={left} y1={top + plotHeight} x2={chartWidth - right} y2={top + plotHeight} className="assignment-analytics-chart-axis" />
+          {stats.map((item, index) => {
+            const center = left + step * (index + 0.5);
+            const trackedHeight = (item.students / tickMax) * plotHeight;
+            const submittedHeight = (item.submittedStudents / tickMax) * plotHeight;
+            const labels = labelLines(item.category);
+            return <g key={item.category}>
+              <rect x={center - barWidth - 3} y={y(item.students)} width={barWidth} height={Math.max(0, trackedHeight)} rx="3" className="assignment-analytics-chart-bar is-tracked">
+                <title>{item.category}: {item.students} students tracked</title>
+              </rect>
+              <rect x={center + 3} y={y(item.submittedStudents)} width={barWidth} height={Math.max(0, submittedHeight)} rx="3" className="assignment-analytics-chart-bar is-submitted">
+                <title>{item.category}: {item.submittedStudents} students submitted</title>
+              </rect>
+              <text x={center} y={top + plotHeight + 18} textAnchor="middle" className="assignment-analytics-chart-category">
+                {labels.map((line, lineIndex) => <tspan key={lineIndex} x={center} dy={lineIndex === 0 ? 0 : 12}>{line}</tspan>)}
+              </text>
+              <text x={center} y={top + plotHeight + 58} textAnchor="middle" className="assignment-analytics-chart-count">{item.assignments} task(s)</text>
+            </g>;
+          })}
+          <text transform={'translate(13 ' + (top + plotHeight / 2) + ') rotate(-90)'} textAnchor="middle" className="assignment-analytics-chart-axis-title">Number of students</text>
+        </svg>
+      </div>
+    </div>
+  );
+};
+
 export const AdminAssignmentAnalyticsPage: React.FC = () => {
   const { profile } = useAuth();
   const demo = isDemoProfile(profile);
@@ -207,6 +283,8 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
   const [studentStatus, setStudentStatus] = useState('all');
   const [selectedAssignmentId, setSelectedAssignmentId] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
 
   useEffect(() => {
     if (demo) {
@@ -263,7 +341,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
         const mapped = makeReports(assignments, profiles, enrollments, submissions);
         if (!cancelled) {
           setReports(mapped);
-          setSelectedAssignmentId((current) => mapped.some((item) => item.id === current) ? current : mapped[0]?.id || '');
+          setSelectedAssignmentId((current) => mapped.some((item) => item.id === current) ? current : '');
         }
       } catch (err: any) {
         const message = err?.message || String(err) || 'Could not load institution-wide assignment records.';
@@ -293,6 +371,9 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
       semesters: unique(reports.map((r) => ({ value: r.semesterId, label: r.semesterLabel }))),
       subjects: unique(reports.map((r) => ({ value: r.subjectId, label: (r.subjectCode ? r.subjectCode + ' — ' : '') + r.subjectName }))),
       faculties: unique(reports.map((r) => ({ value: r.facultyId, label: r.facultyName }))),
+      collegeCodes: unique(reports.map((r) => ({ value: r.collegeCode, label: r.collegeCode }))),
+      classSections: unique(reports.map((r) => ({ value: r.classSectionId, label: [r.programmeName, r.className, r.sectionCode ? 'Section ' + r.sectionCode : ''].filter(Boolean).join(' · ') }))),
+      categories: unique(reports.map((r) => ({ value: r.category, label: r.category }))),
     };
   }, [reports]);
 
@@ -306,12 +387,64 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
       if (filters.subject !== 'all' && r.subjectId !== filters.subject) return false;
       if (filters.faculty !== 'all' && r.facultyId !== filters.faculty) return false;
       if (filters.state !== 'all' && r.state !== filters.state) return false;
+      if (filters.collegeCode !== 'all' && r.collegeCode !== filters.collegeCode) return false;
+      if (filters.classSection !== 'all' && r.classSectionId !== filters.classSection) return false;
+      if (filters.category !== 'all' && r.category !== filters.category) return false;
+      const assignedDay = dateOnly(r.assignedDate);
+      if (filters.fromDate && (!assignedDay || assignedDay < filters.fromDate)) return false;
+      if (filters.toDate && (!assignedDay || assignedDay > filters.toDate)) return false;
       if (!q) return true;
       return [r.title, r.category, r.subjectCode, r.subjectName, r.facultyName, r.creatorName, r.departmentName, r.programmeName, r.batchLabel, r.className, r.sectionCode, r.semesterLabel, r.collegeCode].join(' ').toLowerCase().includes(q);
     });
   }, [reports, filters, search]);
 
-  const selectedAssignment = selectedAssignmentId === '__closed__' ? null : (filteredReports.find((r) => r.id === selectedAssignmentId) || filteredReports[0] || null);
+  const subjectGroups = useMemo<AssignmentSubjectGroup[]>(() => {
+    const groupMap = new Map<string, { key: string; reports: AssignmentReport[] }>();
+    filteredReports.forEach((report) => {
+      const subjectKey = report.subjectId || report.subjectCode || report.subjectName;
+      const sectionKey = report.classSectionId || report.className + ':' + report.sectionCode;
+      const semesterKey = report.semesterId || report.semesterLabel;
+      const key = subjectKey + '::' + sectionKey + '::' + semesterKey;
+      const group = groupMap.get(key) || { key, reports: [] };
+      group.reports.push(report);
+      groupMap.set(key, group);
+    });
+    return Array.from(groupMap.values()).map((group) => {
+      const first = group.reports[0];
+      const categoryMap = new Map<string, { students: Set<string>; submitted: Set<string>; assignmentIds: Set<string> }>();
+      group.reports.forEach((report) => {
+        const category = report.category || 'Assignment';
+        const entry = categoryMap.get(category) || { students: new Set<string>(), submitted: new Set<string>(), assignmentIds: new Set<string>() };
+        entry.assignmentIds.add(report.id);
+        report.studentRows.forEach((student) => {
+          entry.students.add(student.studentId);
+          if (student.submitted) entry.submitted.add(student.studentId);
+        });
+        categoryMap.set(category, entry);
+      });
+      const categoryStats = Array.from(categoryMap.entries())
+        .map(([category, value]) => ({
+          category,
+          students: value.students.size,
+          submittedStudents: value.submitted.size,
+          assignments: value.assignmentIds.size,
+        }))
+        .sort((a, b) => a.category.localeCompare(b.category));
+      return {
+        key: group.key,
+        subjectLabel: (first.subjectCode ? first.subjectCode + ' — ' : '') + first.subjectName,
+        classLabel: [first.programmeName, first.className, first.sectionCode ? 'Section ' + first.sectionCode : ''].filter(Boolean).join(' · '),
+        departmentName: first.departmentName,
+        programmeName: first.programmeName,
+        semesterLabel: first.semesterLabel,
+        batchLabel: first.batchLabel,
+        assignments: [...group.reports].sort((a, b) => a.assignedDate.localeCompare(b.assignedDate) || a.title.localeCompare(b.title)),
+        categoryStats,
+      };
+    }).sort((a, b) => a.subjectLabel.localeCompare(b.subjectLabel) || a.classLabel.localeCompare(b.classLabel));
+  }, [filteredReports]);
+
+  const selectedAssignment = selectedAssignmentId === '__closed__' ? null : (filteredReports.find((r) => r.id === selectedAssignmentId) || null);
   const studentRows = useMemo(() => {
     if (!selectedAssignment) return [];
     const q = studentSearch.trim().toLowerCase();
@@ -369,6 +502,73 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
 
   const updateFilter = (key: keyof Filters, value: string) => setFilters((previous) => ({ ...previous, [key]: value }));
 
+  const exportFilteredPdf = async () => {
+    if (!subjectGroups.length || exportingPdf) return;
+    const popup = window.open('', '_blank', 'width=1200,height=850');
+    if (!popup) {
+      setExportMessage('Allow pop-ups in your browser to open the PDF-ready report.');
+      return;
+    }
+    setExportingPdf(true);
+    setExportMessage('');
+    try {
+      const sections: AssessmentMatrixPrintSection[] = subjectGroups.map((group) => {
+        const studentMap = new Map<string, { studentId: string; roll: string; name: string }>();
+        const marksLookup: Record<string, Record<string, number | null>> = {};
+        const assignments = group.assignments.map((report) => {
+          marksLookup[report.id] = {};
+          report.studentRows.forEach((student) => {
+            if (!studentMap.has(student.studentId)) {
+              studentMap.set(student.studentId, { studentId: student.studentId, roll: student.rollNo, name: student.name });
+            }
+            marksLookup[report.id][student.studentId] = student.marks;
+          });
+          return { id: report.id, title: report.title, category: report.category || 'Assignment', due: displayDate(report.dueAt), maxMarks: report.maxMarks };
+        });
+        const model = buildAssessmentMatrixModel(assignments, Array.from(studentMap.values()), marksLookup);
+        const first = group.assignments[0];
+        const classLabel = [
+          group.classLabel,
+          group.semesterLabel,
+          group.batchLabel,
+          first?.academicYear,
+          first?.collegeCode ? 'College Code ' + first.collegeCode : '',
+        ].filter(Boolean).join(' · ');
+        return { subjectLabel: group.subjectLabel, classLabel, model };
+      });
+      const filterSummary = [
+        filters.department !== 'all' ? 'Department: ' + (options.departments.find((item) => item.value === filters.department)?.label || '') : '',
+        filters.programme !== 'all' ? 'Programme: ' + (options.programmes.find((item) => item.value === filters.programme)?.label || '') : '',
+        filters.batch !== 'all' ? 'Batch: ' + (options.batches.find((item) => item.value === filters.batch)?.label || '') : '',
+        filters.semester !== 'all' ? 'Semester: ' + (options.semesters.find((item) => item.value === filters.semester)?.label || '') : '',
+        filters.subject !== 'all' ? 'Subject: ' + (options.subjects.find((item) => item.value === filters.subject)?.label || '') : '',
+        filters.classSection !== 'all' ? 'Class/Section: ' + (options.classSections.find((item) => item.value === filters.classSection)?.label || '') : '',
+        filters.collegeCode !== 'all' ? 'College Code: ' + filters.collegeCode : '',
+        filters.faculty !== 'all' ? 'Faculty: ' + (options.faculties.find((item) => item.value === filters.faculty)?.label || '') : '',
+        filters.category !== 'all' ? 'Category: ' + filters.category : '',
+        filters.state !== 'all' ? 'State: ' + labelCase(filters.state) : '',
+        filters.fromDate || filters.toDate ? 'Assigned date: ' + (filters.fromDate || 'Any') + ' to ' + (filters.toDate || 'Any') : '',
+        search.trim() ? 'Search: ' + search.trim() : '',
+      ].filter(Boolean).join(' · ');
+      const brand = await fetchCachedErpBranding();
+      const html = buildAssessmentMatrixCollectionPrintHtml(sections, {
+        collegeName: brand?.college_name || 'College ERP',
+        reportTitle: 'Assignment Analytics — Assessment Marks',
+        filterSummary,
+      });
+      popup.document.open();
+      popup.document.write(html);
+      popup.document.close();
+      popup.focus();
+      setExportMessage('PDF-ready report opened with ' + sections.length + ' separate subject/class-section table(s). Choose Save as PDF in the print dialog.');
+    } catch (err: any) {
+      popup.close();
+      setExportMessage('PDF export failed: ' + (err?.message || 'Unknown error'));
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   if (demo) return (
     <div className="erp-content assignment-analytics-page">
       <div className="page-header"><div><h1 className="page-title">Assignment Analytics</h1><p className="page-sub">Institution-wide assignment, submission, evaluation and marks records across every subject.</p></div></div>
@@ -384,11 +584,12 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           <button type="button" className="btn" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}><RefreshCw size={15} /> Refresh</button>
           <button type="button" className="btn" onClick={exportSummary} disabled={loading || filteredReports.length === 0}><Download size={15} /> Export Summary CSV</button>
           <button type="button" className="btn" onClick={exportAllStudentRecords} disabled={loading || filteredReports.length === 0}><Download size={15} /> Export All Student Records</button>
-          <button type="button" className="btn btn-primary" onClick={() => window.print()} disabled={loading || filteredReports.length === 0}><Printer size={15} /> Print Report</button>
+          <button type="button" className="btn btn-primary" onClick={exportFilteredPdf} disabled={loading || subjectGroups.length === 0 || exportingPdf}><Printer size={15} /> {exportingPdf ? "Preparing PDF…" : "Export PDF"}</button>
         </div>
       </div>
 
       {error && <div className="erp-alert erp-alert-error" role="alert"><strong>Assignment data could not be loaded:</strong> {error}<button type="button" className="btn" onClick={() => setRefreshKey((v) => v + 1)}>Retry</button></div>}
+      {exportMessage && <div className="assignment-analytics-export-message" role="status">{exportMessage}</div>}
 
       <div className="assignment-analytics-kpis">
         <div className="kpi-card"><div className="kpi-label">Assignments</div><div className="kpi-value">{loading ? '—' : filteredReports.length}</div><div className="kpi-sub">Across selected subjects</div><div className="kpi-icon"><ClipboardList size={20} /></div></div>
@@ -408,30 +609,59 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           <label><span>Subject</span><select value={filters.subject} onChange={(e) => updateFilter('subject', e.target.value)}><option value="all">All Subjects</option>{options.subjects.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
           <label><span>Assigned Faculty</span><select value={filters.faculty} onChange={(e) => updateFilter('faculty', e.target.value)}><option value="all">All Faculty</option>{options.faculties.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
           <label><span>Assignment State</span><select value={filters.state} onChange={(e) => updateFilter('state', e.target.value)}><option value="all">All States</option><option value="draft">Draft</option><option value="published">Published</option><option value="closed">Closed</option><option value="archived">Archived</option></select></label>
+          <label><span>College Code</span><select value={filters.collegeCode} onChange={(e) => updateFilter('collegeCode', e.target.value)}><option value="all">All College Codes</option>{options.collegeCodes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+          <label><span>Class / Section</span><select value={filters.classSection} onChange={(e) => updateFilter('classSection', e.target.value)}><option value="all">All Classes / Sections</option>{options.classSections.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+          <label><span>Assessment Category</span><select value={filters.category} onChange={(e) => updateFilter('category', e.target.value)}><option value="all">All Categories</option>{options.categories.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+          <label><span>Assigned From</span><input type="date" value={filters.fromDate} onChange={(e) => updateFilter('fromDate', e.target.value)} /></label>
+          <label><span>Assigned To</span><input type="date" value={filters.toDate} min={filters.fromDate || undefined} onChange={(e) => updateFilter('toDate', e.target.value)} /></label>
         </div>
-        <div className="assignment-analytics-filter-summary">Showing <strong>{filteredReports.length}</strong> of <strong>{reports.length}</strong> assignment records. The default subject filter includes all subjects.</div>
+        <div className="assignment-analytics-filter-summary">Showing <strong>{filteredReports.length}</strong> assignment records across <strong>{subjectGroups.length}</strong> subject/class-section group(s). In All Subjects mode, each group is displayed in its own chart and table.</div>
       </section>
 
-      <section className="card assignment-analytics-assignment-card">
-        <div className="assignment-analytics-section-heading"><div><BarChart3 size={17} /><strong>Assignment performance by subject</strong></div><span className="badge">{filteredReports.length} records</span></div>
-        {loading ? <div className="assignment-analytics-empty"><span className="loading-spinner" /> Loading faculty assignments and student records…</div>
-        : filteredReports.length === 0 ? <div className="assignment-analytics-empty">No assignment records match the selected filters.</div>
-        : <div className="erp-table-wrap"><table className="erp-table assignment-analytics-table">
-          <thead><tr><th>Assignment / Subject</th><th>Faculty</th><th>Programme / Class</th><th>Semester / Batch</th><th>Assigned / Due</th><th>Students</th><th>Submission %</th><th>Grading %</th><th>Published %</th><th>Average Marks</th><th>Records</th></tr></thead>
-          <tbody>{filteredReports.map((r) => <tr key={r.id} className={selectedAssignment?.id === r.id ? 'is-selected' : ''}>
-            <td><strong>{r.title}</strong><div className="assignment-analytics-muted">{r.subjectCode} · {r.subjectName}</div><div className="assignment-analytics-muted">{r.category} · {labelCase(r.state)}</div></td>
-            <td>{r.facultyName}<div className="assignment-analytics-muted">Created by {r.creatorName}</div></td>
-            <td>{r.programmeName}<div className="assignment-analytics-muted">{r.className} · Section {r.sectionCode}</div></td>
-            <td>{r.semesterLabel}<div className="assignment-analytics-muted">{r.batchLabel}</div></td>
-            <td>{displayDate(r.assignedDate)}<div className="assignment-analytics-muted">Due {displayDate(r.dueAt)}</div></td>
-            <td>{r.submittedCount} / {r.enrolledCount}</td>
-            <td><div className="assignment-analytics-percent">{pctLabel(r.submissionPct)}</div><div className="assignment-analytics-progress"><span style={{ width: (r.submissionPct || 0) + '%' }} /></div></td>
-            <td><div className="assignment-analytics-percent">{pctLabel(r.gradingPct)}</div><div className="assignment-analytics-progress is-warning"><span style={{ width: (r.gradingPct || 0) + '%' }} /></div></td>
-            <td><div className="assignment-analytics-percent">{pctLabel(r.publishedPct)}</div><div className="assignment-analytics-progress is-info"><span style={{ width: (r.publishedPct || 0) + '%' }} /></div></td>
-            <td>{r.averageMarks === null ? '—' : r.averageMarks.toFixed(2) + ' / ' + r.maxMarks}<div className="assignment-analytics-muted">{pctLabel(r.averageMarksPct)}</div></td>
-            <td><button type="button" className={'btn ' + (selectedAssignment?.id === r.id ? 'btn-primary' : '')} onClick={() => { setSelectedAssignmentId(r.id); setStudentSearch(''); setStudentStatus('all'); }}><Eye size={14} /> View</button></td>
-          </tr>)}</tbody>
-        </table></div>}
+      <section className="assignment-analytics-groups" aria-label="Subject and class assignment reports">
+        <div className="assignment-analytics-groups-heading">
+          <div><h2>Subject-wise Assignment Reports</h2><p>Each subject and class/section has its own category chart and marks table.</p></div>
+          <span className="badge">{subjectGroups.length} group(s)</span>
+        </div>
+        {loading ? <div className="card assignment-analytics-empty"><span className="loading-spinner" /> Loading faculty assignments and student records…</div>
+        : subjectGroups.length === 0 ? <div className="card assignment-analytics-empty">No assignment records match the selected filters.</div>
+        : subjectGroups.map((group) => (
+          <section className="card assignment-analytics-subject-card" key={group.key}>
+            <div className="assignment-analytics-subject-heading">
+              <div>
+                <span className="assignment-analytics-subject-kicker">{group.departmentName} · {group.programmeName}</span>
+                <h3>{group.subjectLabel}</h3>
+                <p>{group.classLabel} · {group.semesterLabel} · {group.batchLabel}</p>
+              </div>
+              <div className="assignment-analytics-subject-stats">
+                <strong>{group.assignments.length}</strong><span>assessment(s)</span>
+                <strong>{group.categoryStats.length}</strong><span>category(ies)</span>
+              </div>
+            </div>
+            <AssignmentCategoryChart stats={group.categoryStats} />
+            <div className="assignment-analytics-table-heading"><strong>Assessment records and marks summary</strong><span>{group.assignments.length} record(s)</span></div>
+            <div className="erp-table-wrap">
+              <table className="erp-table assignment-analytics-table assignment-analytics-group-table">
+                <thead><tr><th>Assessment</th><th>Category</th><th>Faculty</th><th>Assigned / Due</th><th>Students</th><th>Submitted</th><th>Submission %</th><th>Grading %</th><th>Published %</th><th>Average Marks</th><th>Student Records</th></tr></thead>
+                <tbody>{group.assignments.map((r) => (
+                  <tr key={r.id} className={selectedAssignment?.id === r.id ? 'is-selected' : ''}>
+                    <td><strong>{r.title}</strong><div className="assignment-analytics-muted">{labelCase(r.state)} · Max {r.maxMarks}</div></td>
+                    <td>{r.category}</td>
+                    <td>{r.facultyName}</td>
+                    <td>{displayDate(r.assignedDate)}<div className="assignment-analytics-muted">Due {displayDate(r.dueAt)}</div></td>
+                    <td>{r.enrolledCount}</td>
+                    <td>{r.submittedCount}</td>
+                    <td><div className="assignment-analytics-percent">{pctLabel(r.submissionPct)}</div><div className="assignment-analytics-progress"><span style={{ width: (r.submissionPct || 0) + '%' }} /></div></td>
+                    <td><div className="assignment-analytics-percent">{pctLabel(r.gradingPct)}</div><div className="assignment-analytics-progress is-warning"><span style={{ width: (r.gradingPct || 0) + '%' }} /></div></td>
+                    <td><div className="assignment-analytics-percent">{pctLabel(r.publishedPct)}</div><div className="assignment-analytics-progress is-info"><span style={{ width: (r.publishedPct || 0) + '%' }} /></div></td>
+                    <td>{r.averageMarks === null ? '—' : r.averageMarks.toFixed(2) + ' / ' + r.maxMarks}<div className="assignment-analytics-muted">{pctLabel(r.averageMarksPct)}</div></td>
+                    <td><button type="button" className={'btn ' + (selectedAssignment?.id === r.id ? 'btn-primary' : '')} onClick={() => { setSelectedAssignmentId(r.id); setStudentSearch(''); setStudentStatus('all'); }}><Eye size={14} /> View</button></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </section>
+        ))}
       </section>
 
       {selectedAssignment && <section className="card assignment-analytics-detail-card">
@@ -447,7 +677,7 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
           </div>
           <div className="assignment-analytics-actions no-print">
             <button type="button" className="btn" onClick={exportStudentRecords}><Download size={14} /> Export Student Records</button>
-            <button type="button" className="btn" onClick={() => window.print()}><Printer size={14} /> Print Records</button>
+            
             <button type="button" className="btn" aria-label="Close student record detail" onClick={() => setSelectedAssignmentId('__closed__')}><X size={15} /></button>
           </div>
         </div>

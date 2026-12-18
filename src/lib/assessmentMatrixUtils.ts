@@ -352,3 +352,98 @@ export async function exportAssessmentMatrixXlsx(
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+
+export interface AssessmentMatrixPrintSection {
+  subjectLabel: string;
+  classLabel: string;
+  model: AssessmentMatrixModel;
+}
+
+/**
+ * Reuses the existing assessment-matrix data model and standalone A4 print flow,
+ * but renders one independent subject/class/section table per section.
+ */
+export function buildAssessmentMatrixCollectionPrintHtml(
+  sections: AssessmentMatrixPrintSection[],
+  meta: { collegeName: string; reportTitle?: string; filterSummary?: string }
+): string {
+  const sectionHtml = sections.map((section, index) => {
+    const model = section.model;
+    const categoryHeaders = model.categories.map((group) =>
+      '<th colspan="' + (group.assignments.length + 1) + '" class="category">' +
+      escapeHtml(group.category) + '</th>'
+    ).join('');
+    const assignmentHeaders = model.categories.map((group) =>
+      group.assignments.map((assignment) =>
+        '<th>' + escapeHtml(assignment.title) + '<br><small>' +
+        escapeHtml(assignment.due || '—') + ' · Max ' + Number(assignment.maxMarks || 0) +
+        '</small></th>'
+      ).join('') + '<th>Subtotal</th>'
+    ).join('');
+    const bodyRows = model.students.map((student) => {
+      const cells = model.categories.map((group) =>
+        group.assignments.map((assignment) =>
+          '<td>' + (student.marksByAssignment[assignment.id] ?? '—') + '</td>'
+        ).join('') + '<td><strong>' + (student.categoryTotals[group.category] ?? 0) + '</strong></td>'
+      ).join('');
+      return '<tr><td>' + escapeHtml(student.roll) + '</td><td>' +
+        escapeHtml(student.name) + '</td>' + cells + '<td><strong>' +
+        student.grandTotal + '</strong></td><td>' + model.grandMax + '</td></tr>';
+    }).join('');
+    const maxCells = model.categories.map((group) =>
+      group.assignments.map((assignment) =>
+        '<th>' + Number(assignment.maxMarks || 0) + '</th>'
+      ).join('') + '<th>' + group.maxTotal + '</th>'
+    ).join('');
+    const totalColumns = model.assignments.length + model.categories.length + 4;
+    return '<section class="matrix-section' + (index === 0 ? ' first-section' : '') + '">' +
+      '<h2>' + escapeHtml(section.subjectLabel || 'Subject') + '</h2>' +
+      '<div class="section-meta">' + escapeHtml(section.classLabel) + '</div>' +
+      '<table><thead><tr><th rowspan="2">Roll</th><th rowspan="2">Student Name</th>' +
+      categoryHeaders + '<th rowspan="2">Total</th><th rowspan="2">Max</th></tr>' +
+      '<tr>' + assignmentHeaders + '</tr></thead><tbody>' +
+      (bodyRows || '<tr><td colspan="' + totalColumns + '">No student records in this section.</td></tr>') +
+      '</tbody><tfoot><tr><th colspan="2">Maximum Marks</th>' + maxCells +
+      '<th>' + model.grandMax + '</th><th>' + model.grandMax +
+      '</th></tr></tfoot></table>' +
+      '<p class="matrix-note">A dash (—) means no marks are recorded for that assignment. Category subtotals and grand total include recorded marks only.</p>' +
+      '</section>';
+  }).join('');
+
+  const title = meta.reportTitle || 'Assignment Analytics — Marks Report';
+  const filters = meta.filterSummary
+    ? '<div class="filter-summary"><strong>Applied filters:</strong> ' + escapeHtml(meta.filterSummary) + '</div>'
+    : '';
+
+  return [
+    '<!doctype html><html><head><meta charset="utf-8" />',
+    '<title>' + escapeHtml(title) + '</title>',
+    '<style>',
+    '*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#0f172a;margin:18px}',
+    'h1{text-align:center;font-size:18px;margin:0 0 5px}',
+    '.report-meta{text-align:center;color:#475569;margin-bottom:8px;font-size:10px}',
+    '.filter-summary{color:#475569;font-size:9px;margin:0 0 16px;text-align:center}',
+    '.matrix-section{margin:0 0 18px;break-inside:auto}',
+    '.matrix-section+.matrix-section{break-before:page;page-break-before:always}',
+    '.matrix-section h2{font-size:13px;margin:0 0 3px;color:#172554}',
+    '.section-meta{color:#475569;font-size:10px;margin-bottom:8px}',
+    'table{width:100%;border-collapse:collapse;table-layout:auto}',
+    'th,td{border:1px solid #64748b;padding:4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}',
+    'th{background:#f1f5f9;font-size:8px}td{font-size:8px}',
+    'th.category{background:#dbeafe;font-weight:700}',
+    'td:nth-child(2),th:nth-child(2){text-align:left;min-width:120px}',
+    'thead{display:table-header-group}tfoot th{background:#e2e8f0;font-weight:700}',
+    'tr{break-inside:avoid;page-break-inside:avoid}',
+    '.matrix-note{margin:6px 0 0;color:#64748b;font-size:8px}',
+    '@media print{@page{size:landscape;margin:8mm}body{margin:0}}',
+    '</style></head><body>',
+    '<h1>' + escapeHtml(meta.collegeName || 'College ERP') + ' — ' + escapeHtml(title) + '</h1>',
+    '<div class="report-meta">Generated on ' + escapeHtml(new Date().toLocaleString()) +
+      ' · ' + sections.length + ' subject/class-section report(s)</div>',
+    filters,
+    sectionHtml || '<p>No assignment records match the selected filters.</p>',
+    '<script>window.onload = () => window.print();</script>',
+    '</body></html>'
+  ].join('');
+}
