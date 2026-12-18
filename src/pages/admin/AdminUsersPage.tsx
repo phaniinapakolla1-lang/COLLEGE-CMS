@@ -448,6 +448,7 @@ export const AdminUsersPage: React.FC = () => {
 
   const handleBulkPendingDecision = async (status: 'approved' | 'rejected') => {
     if (selectedPendingIds.size === 0 || bulkApproveBusy) return;
+    if (status === 'rejected' && !window.confirm('Reject ' + selectedPendingIds.size + ' selected registration request(s)?')) return;
     if (demo) {
       setPending((p) => p.filter((x) => !selectedPendingIds.has(x.id)));
       setSelectedPendingIds(new Set());
@@ -457,6 +458,7 @@ export const AdminUsersPage: React.FC = () => {
     setBulkApproveBusy(true);
     let ok = 0;
     let fail = 0;
+    const failedIds: string[] = [];
     try {
       for (const pid of [...selectedPendingIds]) {
         const row = pending.find((x) => x.id === pid);
@@ -466,10 +468,11 @@ export const AdminUsersPage: React.FC = () => {
           ok++;
         } catch {
           fail++;
+          failedIds.push(pid);
         }
       }
-      setSelectedPendingIds(new Set());
-      setCsvNotice(`Bulk ${status}: ${ok} succeeded${fail ? `, ${fail} failed` : ''}.`);
+      setSelectedPendingIds(new Set(failedIds));
+      setCsvNotice(`Bulk ${status}: ${ok} succeeded${fail ? `, ${fail} failed. Failed requests remain selected for review and retry` : ''}.`);
       await loadUsers();
     } finally {
       setBulkApproveBusy(false);
