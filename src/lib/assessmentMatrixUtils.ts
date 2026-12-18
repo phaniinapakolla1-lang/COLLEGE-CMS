@@ -416,7 +416,7 @@ export function buildAssessmentMatrixCollectionPrintHtml(
     ? '<div class="filter-summary"><strong>Applied filters:</strong> ' + escapeHtml(meta.filterSummary) + '</div>'
     : '';
   // College logos are saved by the branding screen as validated PNG/JPEG/WebP data URIs.
-  const logoData = /^data:image\\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(meta.collegeLogoData || '')
+  const logoData = /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(meta.collegeLogoData || '')
     ? meta.collegeLogoData || ''
     : '';
   const brandHeader = [
@@ -433,7 +433,12 @@ export function buildAssessmentMatrixCollectionPrintHtml(
     '<title>' + escapeHtml(title) + '</title>',
     '<style>',
     '*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#0f172a;margin:18px}',
-    '.brand-header{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 8px;text-align:left;break-inside:avoid}',\n    '.college-logo{display:block;width:64px;height:64px;object-fit:contain;flex:0 0 64px}',\n    '.brand-copy{min-width:0;text-align:center}',\n    '.brand-copy h1{font-size:18px;margin:0 0 3px}',\n    '.college-subtitle{font-size:10px;color:#475569;margin-bottom:4px}',\n    '.report-title{font-size:13px;font-weight:700}',
+    '.brand-header{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 8px;text-align:left;break-inside:avoid}',
+    '.college-logo{display:block;width:64px;height:64px;object-fit:contain;flex:0 0 64px}',
+    '.brand-copy{min-width:0;text-align:center}',
+    '.brand-copy h1{font-size:18px;margin:0 0 3px}',
+    '.college-subtitle{font-size:10px;color:#475569;margin-bottom:4px}',
+    '.report-title{font-size:13px;font-weight:700}',
     '.report-meta{text-align:center;color:#475569;margin-bottom:8px;font-size:10px}',
     '.filter-summary{color:#475569;font-size:9px;margin:0 0 16px;text-align:center}',
     '.matrix-section{margin:0 0 18px;break-inside:auto}',
