@@ -976,7 +976,7 @@ export const AdminUsersPage: React.FC = () => {
   const filteredPending = pending.filter((user) => {
     if (pendingRoleFilter !== 'all' && user.requested !== pendingRoleFilter) return false;
     const query = pendingSearch.trim().toLowerCase();
-    return !query || user.name.toLowerCase().includes(query) || user.email.toLowerCase().includes(query);
+    return !query || (user.name || '').toLowerCase().includes(query) || (user.email || '').toLowerCase().includes(query);
   });
   const visiblePendingIds = filteredPending.map((user) => user.id);
   const allVisiblePendingSelected = visiblePendingIds.length > 0 && visiblePendingIds.every((id) => selectedPendingIds.has(id));
