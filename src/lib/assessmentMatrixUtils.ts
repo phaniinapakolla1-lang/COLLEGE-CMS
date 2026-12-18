@@ -427,6 +427,7 @@ export function buildAssessmentMatrixCollectionPrintHtml(
     meta.collegeSubtitle ? '<div class="college-subtitle">' + escapeHtml(meta.collegeSubtitle) + '</div>' : '',
     '<div class="report-title">' + escapeHtml(title) + '</div>',
     '</div></header>',
+  ].join('');
 
   return [
     '<!doctype html><html><head><meta charset="utf-8" />',
