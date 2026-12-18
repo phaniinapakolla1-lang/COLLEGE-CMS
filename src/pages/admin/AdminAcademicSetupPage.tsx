@@ -584,12 +584,18 @@ export const AdminAcademicSetupPage: React.FC = () => {
       setDepartments([{ id: String(Date.now()), code, name: deptName }, ...departments]);
     } else {
       const { data: createdDept, error } = await supabase.from('departments').insert({ code, name: deptName }).select('id').single();
+      let collegeMappingError = '';
       if (!error && createdDept?.id && newDeptCollegeIds.length > 0) {
-        await supabase.from('department_college_codes').insert(
+        const { error: mappingError } = await supabase.from('department_college_codes').insert(
           newDeptCollegeIds.map((college_code_id) => ({ department_id: createdDept.id, college_code_id }))
         );
+        if (mappingError) collegeMappingError = mappingError.message;
       }
-      setNotice(error ? error.message : `Department ${code} saved.`);
+      setNotice(error
+        ? `Could not create department: ${error.message}`
+        : collegeMappingError
+          ? `Department ${code} was created, but its college-code links could not be saved: ${collegeMappingError}. Open the department row and set the applicable college codes.`
+          : `Department ${code} and its college-code links were saved.`);
       if (!error) await loadAllLive();
     }
     setDeptCode('');
