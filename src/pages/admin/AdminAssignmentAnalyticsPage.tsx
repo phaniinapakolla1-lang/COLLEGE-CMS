@@ -553,6 +553,8 @@ export const AdminAssignmentAnalyticsPage: React.FC = () => {
       const brand = await fetchCachedErpBranding();
       const html = buildAssessmentMatrixCollectionPrintHtml(sections, {
         collegeName: brand?.college_name || 'College ERP',
+        collegeLogoData: brand?.college_logo_data || '',
+        collegeSubtitle: brand?.college_subtitle || '',
         reportTitle: 'Assignment Analytics — Assessment Marks',
         filterSummary,
       });
