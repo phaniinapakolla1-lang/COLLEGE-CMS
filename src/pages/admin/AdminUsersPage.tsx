@@ -1885,7 +1885,11 @@ export const AdminUsersPage: React.FC = () => {
             );
           })}
         </div>
-      </section>      <div className="card" style={{ marginBottom: 20 }}>
+      </section>
+
+      {!demo && (
+        <>
+          <div className="card" style={{ marginBottom: 20 }}>
             <h2 style={{ fontSize: 15.5, margin: '0 0 10px' }}>Enroll Approved Student in Class &amp; Section</h2>
             <form
               onSubmit={async (e) => {
