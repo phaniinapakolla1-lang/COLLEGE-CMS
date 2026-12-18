@@ -1676,7 +1676,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 1,
             shortTitle: 'College Structure',
             title: 'Stage 1 · College Structure (Static)',
-            badge: departments.length > 0 && programs.length > 0 ? 'Ready' : 'Do First',
+            badge: collegeCodes.some((code) => code.is_active) && departments.length > 0 && programs.some((program) => program.is_active) ? 'Ready' : 'Setup',
             desc: 'Define campuses (AURI / AURR), Departments & Programmes with semester counts. No batches needed here.',
             items: [
               { key: 'college_codes', label: `0. College Codes (${collegeCodes.length})` },
@@ -1688,7 +1688,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 2,
             shortTitle: 'Shared Curriculum',
             title: 'Stage 2 · Shared Curriculum (Static)',
-            badge: subjects.length > 0 ? 'Ready' : 'Next',
+            badge: semesters.length > 0 && subjects.length > 0 ? 'Ready' : 'Setup',
             desc: 'Add subjects once per Programme & Semester (shared across campuses) plus Year 2 specializations.',
             items: [
               { key: 'semesters', label: `3. Academic Years & Semesters (${semesters.length})` },
@@ -1700,7 +1700,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 3,
             shortTitle: 'Batches & Sections',
             title: 'Stage 3 · Batches & Sections (Dynamic)',
-            badge: 'Daily Hub',
+            badge: activeBatchCount > 0 && classSections.length > 0 && mappings.length > 0 ? 'Ready' : 'Setup',
             badgePrimary: true,
             desc: 'Manage active intake batches, sections, subjects, faculty matrix, bulk student enrollment & promotions.',
             items: [
@@ -1713,7 +1713,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 4,
             shortTitle: 'Timetable & Archives',
             title: 'Stage 4 · Timetable & Archives',
-            badge: 'Schedule & Audit',
+            badge: timetable.length > 0 ? 'Configured' : 'Schedule next',
             desc: 'Weekly timetable for active sections, N+2 backlog ledger, and read-only pass-out archives.',
             items: [
               { key: 'timetable', label: `7. Periods & Timetable (${timetable.length})` },
