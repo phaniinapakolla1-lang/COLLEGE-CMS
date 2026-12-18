@@ -66,3 +66,23 @@ export function validateCollegeWebsiteUrl(rawUrl: string): BrandingValidationRes
     return { valid: false, error: 'Please enter a valid website URL (for example, https://college.edu.in).' };
   }
 }
+
+export interface CollegeFaviconAsset {
+  src: string;
+  type: 'image/png' | 'image/jpeg' | 'image/webp';
+}
+
+/**
+ * Only accepts the same inert raster image formats allowed by college branding uploads.
+ * Returning null keeps the packaged SVG favicon as the safe fallback.
+ */
+export function getCollegeFaviconAsset(rawLogo: unknown): CollegeFaviconAsset | null {
+  if (typeof rawLogo !== 'string') return null;
+  const value = rawLogo.trim();
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/]+={0,2})$/i.exec(value);
+  if (!match) return null;
+  return {
+    src: value,
+    type: match[1].toLowerCase() as CollegeFaviconAsset['type'],
+  };
+}
