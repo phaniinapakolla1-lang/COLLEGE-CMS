@@ -366,7 +366,7 @@ export interface AssessmentMatrixPrintSection {
  */
 export function buildAssessmentMatrixCollectionPrintHtml(
   sections: AssessmentMatrixPrintSection[],
-  meta: { collegeName: string; reportTitle?: string; filterSummary?: string }
+  meta: { collegeName: string; collegeLogoData?: string; collegeSubtitle?: string; reportTitle?: string; filterSummary?: string }
 ): string {
   const sectionHtml = sections.map((section, index) => {
     const model = section.model;
@@ -415,13 +415,25 @@ export function buildAssessmentMatrixCollectionPrintHtml(
   const filters = meta.filterSummary
     ? '<div class="filter-summary"><strong>Applied filters:</strong> ' + escapeHtml(meta.filterSummary) + '</div>'
     : '';
+  // College logos are saved by the branding screen as validated PNG/JPEG/WebP data URIs.
+  const logoData = /^data:image\\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(meta.collegeLogoData || '')
+    ? meta.collegeLogoData || ''
+    : '';
+  const brandHeader = [
+    '<header class="brand-header">',
+    logoData ? '<img class="college-logo" src="' + escapeHtml(logoData) + '" alt="College logo" />' : '',
+    '<div class="brand-copy">',
+    '<h1>' + escapeHtml(meta.collegeName || 'College ERP') + '</h1>',
+    meta.collegeSubtitle ? '<div class="college-subtitle">' + escapeHtml(meta.collegeSubtitle) + '</div>' : '',
+    '<div class="report-title">' + escapeHtml(title) + '</div>',
+    '</div></header>';
 
   return [
     '<!doctype html><html><head><meta charset="utf-8" />',
     '<title>' + escapeHtml(title) + '</title>',
     '<style>',
     '*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#0f172a;margin:18px}',
-    'h1{text-align:center;font-size:18px;margin:0 0 5px}',
+    '.brand-header{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 8px;text-align:left;break-inside:avoid}',\n    '.college-logo{display:block;width:64px;height:64px;object-fit:contain;flex:0 0 64px}',\n    '.brand-copy{min-width:0;text-align:center}',\n    '.brand-copy h1{font-size:18px;margin:0 0 3px}',\n    '.college-subtitle{font-size:10px;color:#475569;margin-bottom:4px}',\n    '.report-title{font-size:13px;font-weight:700}',
     '.report-meta{text-align:center;color:#475569;margin-bottom:8px;font-size:10px}',
     '.filter-summary{color:#475569;font-size:9px;margin:0 0 16px;text-align:center}',
     '.matrix-section{margin:0 0 18px;break-inside:auto}',
@@ -438,7 +450,7 @@ export function buildAssessmentMatrixCollectionPrintHtml(
     '.matrix-note{margin:6px 0 0;color:#64748b;font-size:8px}',
     '@media print{@page{size:landscape;margin:8mm}body{margin:0}}',
     '</style></head><body>',
-    '<h1>' + escapeHtml(meta.collegeName || 'College ERP') + ' — ' + escapeHtml(title) + '</h1>',
+    brandHeader,
     '<div class="report-meta">Generated on ' + escapeHtml(new Date().toLocaleString()) +
       ' · ' + sections.length + ' subject/class-section report(s)</div>',
     filters,
