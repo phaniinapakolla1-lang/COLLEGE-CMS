@@ -55,3 +55,30 @@ test('escapes report metadata before inserting it into the print document', () =
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(html, /A&amp;B/);
 });
+
+test('uses the saved college logo and subtitle in the PDF header', () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const html = buildAssessmentMatrixCollectionPrintHtml(
+    [{ subjectLabel: 'DA101 — Data Analytics', classLabel: 'MCA · Section A', model: makeModel('logo') }],
+    {
+      collegeName: 'Aurora PG College',
+      collegeSubtitle: 'Academic Portal · Ramanthapur',
+      collegeLogoData: logo,
+    }
+  );
+
+  assert.match(html, /class="college-logo"/);
+  assert.ok(html.includes('src="' + logo + '"'));
+  assert.match(html, /Aurora PG College/);
+  assert.match(html, /Academic Portal · Ramanthapur/);
+});
+
+test('does not render non-image logo sources in the PDF header', () => {
+  const html = buildAssessmentMatrixCollectionPrintHtml(
+    [{ subjectLabel: 'DA101 — Data Analytics', classLabel: 'MCA · Section A', model: makeModel('invalid-logo') }],
+    { collegeName: 'Aurora PG College', collegeLogoData: 'https://example.com/logo.svg' }
+  );
+
+  assert.doesNotMatch(html, /class="college-logo"/);
+  assert.doesNotMatch(html, /logo\.svg/);
+});
