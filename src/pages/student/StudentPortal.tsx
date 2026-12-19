@@ -9,6 +9,7 @@ import { computeAttendancePct } from '../../lib/attendanceReportUtils';
 import { fetchAllRows, isDemoProfile, supabase } from '../../lib/supabase';
 import { buildRegularSubjectsForStudent } from '../../lib/hallTicketUtils';
 import { UpcomingCalendarWidget } from '../../components/UpcomingCalendarWidget';
+import { AttendanceCorrectionRequestForm } from '../../components/AttendanceCorrectionRequestForm';
 import { ToastMessage, ToastPopup } from '../../components/ToastPopup';
 
 const DAY_NAMES: Record<number, string> = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
@@ -258,6 +259,7 @@ export const StudentAttendancePage: React.FC = () => {
   const [allRecords, setAllRecords] = useState<Array<{ session_id: string; date: string; slot: number; subject: string; status: string }>>(
     demo ? [{ session_id: 's1', date: localISODate(), slot: 1, subject: 'DBMS', status: 'present' }] : []
   );
+  const [missingSessions, setMissingSessions] = useState<Array<{ session_id: string; date: string; slot: number; subject: string }>>([]);
   const [calMonth, setCalMonth] = useState(() => localISODate().slice(0, 7));
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
   const [dayPanel, setDayPanel] = useState<'attendance' | 'schedule' | 'events' | 'notices'>('attendance');
@@ -274,14 +276,16 @@ export const StudentAttendancePage: React.FC = () => {
     const loadAttendance = async () => {
       setAttendanceError('');
       try {
-        const [sumRes, subRes, recRes, settingsRes] = await Promise.all([
+        const [sumRes, subRes, recRes, sessionRes, settingsRes] = await Promise.all([
           supabase.rpc('student_subject_attendance', { p_student_id: profile!.id, p_semester_id: selectedSemesterId || null }),
           supabase.from('subjects').select('name, subject_type'),
           fetchAllRows((from, to) => supabase.from('attendance_records').select('session_id, status, attendance_sessions(session_date, slot_number, status, teaching_assignments(class_section_id, semester_id, class_sections(program_id, semester_id), subjects(name)))').eq('student_id', profile!.id).order('session_id').range(from, to)),
+          fetchAllRows((from, to) => supabase.from('attendance_sessions').select('id, session_date, slot_number, status, teaching_assignments(class_section_id, semester_id, class_sections(semester_id), subjects(name))').eq('status', 'conducted').order('session_date', { ascending: false }).range(from, to)),
           supabase.from('erp_settings').select('late_counts_as_present').eq('id', 1).maybeSingle(),
         ]);
         if (cancelled) return;
         if (recRes.error) throw recRes.error;
+        if (sessionRes.error) throw sessionRes.error;
         if (settingsRes.error) throw settingsRes.error;
 
         const lateCountsAsPresentSetting = settingsRes.data?.late_counts_as_present ?? true;
@@ -311,6 +315,28 @@ export const StudentAttendancePage: React.FC = () => {
               return selectedClassSectionId ? ta?.class_section_id === selectedClassSectionId : true;
             })
           : (recRes.data || []);
+
+        const scopedSessions = (selectedSemesterId || selectedClassSectionId)
+          ? (sessionRes.data || []).filter((session: any) => {
+              const ta = session.teaching_assignments;
+              const sessionSemId = ta?.semester_id || ta?.class_sections?.semester_id || null;
+              if (selectedSemesterId && sessionSemId) return sessionSemId === selectedSemesterId;
+              return selectedClassSectionId ? ta?.class_section_id === selectedClassSectionId : true;
+            })
+          : (sessionRes.data || []);
+        const markedSessionIds = new Set(
+          scopedRecs
+            .filter((record: any) => record.attendance_sessions?.status === 'conducted')
+            .map((record: any) => record.session_id)
+        );
+        setMissingSessions(scopedSessions
+          .filter((session: any) => session.status === 'conducted' && !markedSessionIds.has(session.id))
+          .map((session: any) => ({
+            session_id: session.id,
+            date: session.session_date,
+            slot: Number(session.slot_number || 1),
+            subject: session.teaching_assignments?.subjects?.name || 'Class',
+          })));
 
         // Fallback for an RPC failure or non-array response. It uses the same
         // denominator and Late/OD rules as the authoritative attendance RPC.
@@ -498,6 +524,25 @@ export const StudentAttendancePage: React.FC = () => {
       </div>
 
       {/* Complete A4 Print Sheet for Student Attendance (includes Overall %, Subject Table & Absent/Late Table) */}
+      {missingSessions.length > 0 && (
+        <div className="card no-print" style={{ marginBottom: 18 }}>
+          <h3 style={{ marginTop: 0 }}>Attendance marks awaiting entry ({missingSessions.length})</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>These sessions are excluded from the percentage until an attendance mark is recorded. If the class was conducted but your mark is missing, submit a request for HOD/Admin review.</p>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {missingSessions.slice(0, 30).map((session) => (
+              <div key={session.session_id} className="student-calendar-detail-row" style={{ alignItems: 'start' }}>
+                <div>
+                  <strong>{session.subject}</strong>
+                  <small>{session.date} · Period {session.slot}</small>
+                </div>
+                <AttendanceCorrectionRequestForm sessionId={session.session_id} studentId={profile!.id} currentStatus={null} compact />
+              </div>
+            ))}
+          </div>
+          {missingSessions.length > 30 && <small style={{ color: 'var(--text-muted)' }}>Showing the latest 30 sessions. Refine your semester/class selection to narrow the list.</small>}
+        </div>
+      )}
+
       <div className="print-only attendance-print-sheet">
         <div className="attendance-print-header">
           <h2 style={{ margin: 0, fontSize: '14pt' }}>Official Student Attendance Report</h2>
@@ -768,6 +813,7 @@ export const StudentAttendancePage: React.FC = () => {
                           <span className={`badge ${record.status === 'present' ? 'badge-success' : record.status === 'od' ? 'badge-primary' : record.status === 'late' ? 'badge-warn' : 'badge-danger'}`}>
                             {record.status === 'od' ? 'On Duty' : record.status.charAt(0).toUpperCase() + record.status.slice(1)}
                           </span>
+                          <AttendanceCorrectionRequestForm sessionId={record.session_id} studentId={profile!.id} currentStatus={record.status} compact />
                         </div>
                       ))}
                   </div>

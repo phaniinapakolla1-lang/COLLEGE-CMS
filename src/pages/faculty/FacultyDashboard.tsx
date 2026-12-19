@@ -14,6 +14,7 @@ import {
   normalizeAssessmentCategory,
 } from '../../lib/assessmentMatrixUtils';
 import { UpcomingCalendarWidget } from '../../components/UpcomingCalendarWidget';
+import { AttendanceCorrectionRequestForm } from '../../components/AttendanceCorrectionRequestForm';
 
 const DEMO_CLASSES = [
   { id: 'c1', name: 'Programme A · Year 1 · Section A', subject: 'Database Management Systems (CS501)', room: 'Lab 302' },
@@ -228,6 +229,8 @@ export const FacultyAttendancePage: React.FC = () => {
     });
   }, [demo]);
   const [sessionStatus, setSessionStatus] = useState<'conducted' | 'cancelled'>('conducted');
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [savedRosterStatuses, setSavedRosterStatuses] = useState<Record<string, AttStatus>>({});
   const [roster, setRoster] = useState<RosterStudent[]>(demo ? DEMO_ROSTER : []);
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -281,7 +284,9 @@ export const FacultyAttendancePage: React.FC = () => {
   useEffect(() => {
     if (demo || !selectedClass) return;
     const secId = taSectionMap[selectedClass];
-    if (!secId) { setRoster([]); return; }
+    if (!secId) { setRoster([]); setCurrentSessionId(null); setSavedRosterStatuses({}); return; }
+    setCurrentSessionId(null);
+    setSavedRosterStatuses({});
     let cancelled = false;
     (async () => {
       const [enrRes, sessRes] = await Promise.all([
@@ -306,6 +311,8 @@ export const FacultyAttendancePage: React.FC = () => {
         (recRes.data || []).forEach((r: any) => { existing[r.student_id] = r.status; });
       }
       if (cancelled) return;
+      setCurrentSessionId(sessRes.data?.id || null);
+      setSavedRosterStatuses(existing);
       const activeEnr = (enrRes.data || []).filter((x: any) => {
         const sp = Array.isArray(x.profiles?.student_profiles) ? x.profiles.student_profiles[0] : x.profiles?.student_profiles;
         return !['discontinued', 'passed_out'].includes(sp?.academic_status || 'active');
@@ -369,11 +376,15 @@ export const FacultyAttendancePage: React.FC = () => {
         .select('id')
         .single();
       if (sErr) throw sErr;
+      setCurrentSessionId(session.id);
 
       if (sessionStatus === 'conducted' && roster.length > 0) {
         const records = roster.map((r) => ({ session_id: session.id, student_id: r.id, status: r.status }));
         const { error: rErr } = await supabase.from('attendance_records').upsert(records, { onConflict: 'session_id,student_id' });
         if (rErr) throw rErr;
+        setSavedRosterStatuses(Object.fromEntries(roster.map((student) => [student.id, student.status])));
+      } else {
+        setSavedRosterStatuses({});
       }
       setSavedMsg(`Attendance saved at ${new Date().toLocaleTimeString()}`);
     } catch (err: any) {
@@ -458,10 +469,10 @@ export const FacultyAttendancePage: React.FC = () => {
           </select>
         </div>
         <div className="erp-table-wrap"><table className="erp-table">
-          <thead><tr><th>#</th><th>Student Name</th><th>Mark Status</th></tr></thead>
+          <thead><tr><th>#</th><th>Student Name</th><th>Mark Status</th><th>Correction Request</th></tr></thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={3} style={{ color: 'var(--text-muted)' }}>No students enrolled in this class section yet. Enroll students under Admin → Users & Approvals.</td></tr>
+              <tr><td colSpan={4} style={{ color: 'var(--text-muted)' }}>No students enrolled in this class section yet. Enroll students under Admin → Users & Approvals.</td></tr>
             ) : (
               filtered.map((s) => (
                 <tr key={s.id}>
@@ -485,6 +496,13 @@ export const FacultyAttendancePage: React.FC = () => {
                           </button>
                         ))}
                       </div>
+                    )}
+                  </td>
+                  <td>
+                    {currentSessionId && sessionStatus === 'conducted' && savedRosterStatuses[s.id] && savedRosterStatuses[s.id] !== 'od' ? (
+                      <AttendanceCorrectionRequestForm sessionId={currentSessionId} studentId={s.id} currentStatus={savedRosterStatuses[s.id]} compact />
+                    ) : (
+                      <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>Save a conducted attendance session first.</span>
                     )}
                   </td>
                 </tr>

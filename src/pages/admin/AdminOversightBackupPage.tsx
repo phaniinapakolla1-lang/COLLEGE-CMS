@@ -105,6 +105,7 @@ export const AdminOversightBackupPage: React.FC = () => {
 
   return <div className="erp-content">
     <div className="page-header"><div><h1 className="page-title">Oversight, Audit History & Exports</h1><p className="page-sub">Export important academic records and Google Drive references. CSV files open in Excel.</p></div></div>
+    <div className="card" role="note" style={{ marginBottom: 14, padding: 12, border: '1px solid var(--warning)', fontSize: 13 }}>These are selected data exports, not a full database, Authentication, Storage and deployment backup. Follow the <a href="https://github.com/phaniinapakolla1-lang/COLLEGE-CMS/blob/feature/erp-critical-gap-fixes-2026-12-19/docs/OPERATIONS_BACKUP_AND_RESTORE.md" target="_blank" rel="noreferrer">Backup &amp; Restore Runbook</a> for recovery planning.</div>
     {exportError && <div className="badge badge-danger" style={{ marginBottom: 12, padding: '8px 12px' }}>{exportError}</div>}
     <div className="grid-2">
       {exportCards.map((item) => <div className="card" key={item.id}>
