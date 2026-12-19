@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive, Award, Bell, BookOpen, Building2, Droplets, Lock, FileText, Calendar, CheckSquare, ChevronDown, ChevronRight, ClipboardList, CreditCard, ExternalLink, FileCheck, FolderOpen, Mail,
-  Accessibility, BookMarked, Flag, GraduationCap, HelpCircle, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Monitor, Moon, Search, Settings, ShieldCheck, Smartphone, Sparkles, Sun, Tablet, Users, Volume2, VolumeX, X
+  Accessibility, BookMarked, Flag, GraduationCap, HelpCircle, History, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Monitor, Moon, Search, Settings, ShieldCheck, Smartphone, Sparkles, Sun, Tablet, Users, Volume2, VolumeX, X
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSemester } from '../contexts/SemesterContext';
@@ -62,6 +62,7 @@ const ROLE_GROUPS: Record<UserRole, NavGroup[]> = {
         { to: '/admin/fees', label: 'Fees Link', icon: <CreditCard size={17} /> },
         { to: '/admin/reports', label: 'Problem Reports', icon: <Flag size={17} /> },
         { to: '/admin/oversight', label: 'Oversight & Integrity', icon: <ShieldCheck size={17} /> },
+        { to: '/activity-history', label: 'Activity History', icon: <History size={17} /> },
         { to: '/settings', label: 'Settings', icon: <Settings size={17} /> },
       ],
     },
@@ -136,6 +137,7 @@ const ROLE_GROUPS: Record<UserRole, NavGroup[]> = {
       group: 'Department Oversight',
       items: [
         { to: '/hod/oversight', label: 'Dept Oversight', icon: <ShieldCheck size={17} /> },
+        { to: '/activity-history', label: 'Activity History', icon: <History size={17} /> },
         { to: '/attendance-reports', label: 'Attendance Reports', icon: <CheckSquare size={17} /> },
         { to: '/substitutions', label: 'Proxy & Substitutions', icon: <Users size={17} /> },
         { to: '/requests', label: 'Leave, OD & Certificates', icon: <FileText size={17} /> },
