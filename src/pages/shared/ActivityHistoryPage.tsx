@@ -100,7 +100,7 @@ export const ActivityHistoryPage: React.FC = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">Activity &amp; Timetable History</h1>
-          <p className="page-sub">A searchable record of academic and administrative changes. HOD records are limited by database policy to the HOD&apos;s department.</p>
+          <p className="page-sub">A searchable record of academic and administrative changes. HOD visibility follows the existing audit-log policy; timetable history is filtered by the teaching assignment&apos;s department.</p>
         </div>
         <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={14} /> {loading ? 'Refreshing…' : 'Refresh'}
