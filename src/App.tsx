@@ -37,6 +37,8 @@ const RequireRole: React.FC<{ allowed: UserRole[]; children: React.ReactNode }> 
   return <>{children}</>;
 };
 
+const GENERAL_ERP_ROLES: UserRole[] = ['admin', 'hod', 'faculty', 'student', 'exam_controller', 'onboarding_staff'];
+
 const AppRoutes: React.FC = () => {
   const { profile, loading, recovering } = useAuth();
   if (loading) return <div style={{ padding: 40 }}>Loading College ERP...</div>;
@@ -54,6 +56,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/admin/academic" element={<RequireRole allowed={['admin']}><AdminAcademicSetupPage /></RequireRole>} />
         <Route path="/admin/oversight" element={<RequireRole allowed={['admin']}><AdminOversightBackupPage /></RequireRole>} />
         <Route path="/admin/reports" element={<RequireRole allowed={['admin']}><AdminReportsPage /></RequireRole>} />
+        <Route path="/technical_support" element={<RequireRole allowed={['technical_support']}><AdminReportsPage /></RequireRole>} />
         <Route path="/admin/fees" element={<RequireRole allowed={['admin']}><AdminFeesPage /></RequireRole>} />
         <Route path="/admin/branding" element={<RequireRole allowed={['admin']}><AdminCollegeBrandingPage /></RequireRole>} />
         <Route path="/admin/exams" element={<RequireRole allowed={['admin']}><ExamControllerPortal /></RequireRole>} />
@@ -80,14 +83,14 @@ const AppRoutes: React.FC = () => {
         <Route path="/hod" element={<RequireRole allowed={['hod']}><HodDashboard /></RequireRole>} />
         <Route path="/hod/oversight" element={<RequireRole allowed={['hod']}><HodOversightPage /></RequireRole>} />
 
-        <Route path="/resources" element={<LearningResourcesPage />} />
-        <Route path="/syllabus" element={<SyllabusPage />} />
-        <Route path="/mail" element={<CollegeMailPage />} />
+        <Route path="/resources" element={<RequireRole allowed={GENERAL_ERP_ROLES}><LearningResourcesPage /></RequireRole>} />
+        <Route path="/syllabus" element={<RequireRole allowed={GENERAL_ERP_ROLES}><SyllabusPage /></RequireRole>} />
+        <Route path="/mail" element={<RequireRole allowed={GENERAL_ERP_ROLES}><CollegeMailPage /></RequireRole>} />
         <Route path="/requests" element={<RequireRole allowed={['student', 'hod', 'admin']}><StudentRequestsPage /></RequireRole>} />
         <Route path="/substitutions" element={<RequireRole allowed={['faculty', 'hod', 'admin']}><ProxySubstitutionPage /></RequireRole>} />
         <Route path="/attendance-reports" element={<RequireRole allowed={['admin', 'hod', 'faculty']}><AttendanceReportsPage /></RequireRole>} />
-        <Route path="/announcements" element={<AnnouncementsPage />} />
-        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/announcements" element={<RequireRole allowed={GENERAL_ERP_ROLES}><AnnouncementsPage /></RequireRole>} />
+        <Route path="/calendar" element={<RequireRole allowed={GENERAL_ERP_ROLES}><CalendarPage /></RequireRole>} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to={homePath} replace />} />
