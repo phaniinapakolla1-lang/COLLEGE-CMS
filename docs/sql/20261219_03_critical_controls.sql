@@ -205,6 +205,50 @@ BEGIN
 END;
 $function$;
 
+-- Permit the Student role through the existing correction-request trigger.
+-- The original trigger explicitly rejected all Student inserts, which would
+-- override an otherwise-correct RLS policy. RLS remains the authority for
+-- session, historical enrollment and requester-scope checks.
+CREATE OR REPLACE FUNCTION public.trg_fn_block_student_attendance_correction()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_role text;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT p.role::text
+    INTO v_role
+  FROM public.profiles p
+  WHERE p.id = v_uid
+    AND p.status = 'approved'::public.account_status;
+
+  IF v_role IS NULL OR v_role NOT IN ('admin', 'hod', 'faculty', 'student') THEN
+    RAISE EXCEPTION 'This account cannot submit attendance correction requests';
+  END IF;
+
+  IF NEW.requested_status::text NOT IN ('present', 'absent', 'late') THEN
+    RAISE EXCEPTION 'On Duty must be submitted through the approved OD request workflow';
+  END IF;
+
+  IF v_role = 'student'
+     AND (
+       NEW.requested_by IS DISTINCT FROM v_uid
+       OR NEW.student_id IS DISTINCT FROM v_uid
+     ) THEN
+    RAISE EXCEPTION 'Students may submit correction requests only for their own attendance';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
 -- ---------------------------------------------------------------------------
 -- 3. Permit students and assigned faculty to request attendance corrections.
 -- The existing HOD/Admin review RPC and review policies remain authoritative.
