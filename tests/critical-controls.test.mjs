@@ -54,7 +54,7 @@ test('anonymous execution is removed from guarded Admin RPCs without revoking au
 
 test('migration and backup gaps are documented without claiming completion', () => {
   assert.ok(migrationNotes.includes('NOT COMPLETE'));
-  assert.ok(migrationNotes.includes('production project has therefore **not** been confirmed'));
+  assert.ok(migrationNotes.includes('The application’s actual production Supabase project has therefore **not** been confirmed.'));
   assert.ok(backupNotes.includes('not a full backup system'));
   assert.ok(backupNotes.includes('Storage objects separately'));
 });
