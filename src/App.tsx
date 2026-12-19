@@ -26,6 +26,7 @@ import { CollegeMailPage } from './pages/shared/CollegeMailPage';
 import { StudentRequestsPage } from './pages/shared/StudentAndAdminRequestsPage';
 import { ProxySubstitutionPage } from './pages/shared/ProxySubstitutionPage';
 import { AttendanceReportsPage } from './pages/shared/AttendanceReportsPage';
+import { ActivityHistoryPage } from './pages/shared/ActivityHistoryPage';
 import { OnboardingStaffPortal } from './pages/onboarding/OnboardingStaffPortal';
 import { UserRole } from './types/erp';
 import { reportTechnicalError } from './lib/errorReporting';
@@ -55,6 +56,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/admin/assignments" element={<RequireRole allowed={['admin']}><AdminAssignmentAnalyticsPage /></RequireRole>} />
         <Route path="/admin/academic" element={<RequireRole allowed={['admin']}><AdminAcademicSetupPage /></RequireRole>} />
         <Route path="/admin/oversight" element={<RequireRole allowed={['admin']}><AdminOversightBackupPage /></RequireRole>} />
+        <Route path="/activity-history" element={<RequireRole allowed={['admin', 'hod']}><ActivityHistoryPage /></RequireRole>} />
         <Route path="/admin/reports" element={<RequireRole allowed={['admin']}><AdminReportsPage /></RequireRole>} />
         <Route path="/technical_support" element={<RequireRole allowed={['technical_support']}><AdminReportsPage /></RequireRole>} />
         <Route path="/admin/fees" element={<RequireRole allowed={['admin']}><AdminFeesPage /></RequireRole>} />
