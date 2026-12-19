@@ -451,7 +451,7 @@ export const LoginPage: React.FC = () => {
                 QUICK PREVIEW (DEV ONLY)
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                {(['admin', 'hod', 'faculty', 'exam_controller', 'onboarding_staff', 'student'] as UserRole[]).map((r) => (
+                {(['admin', 'hod', 'faculty', 'exam_controller', 'onboarding_staff', 'technical_support', 'student'] as UserRole[]).map((r) => (
                   <button key={r} type="button" className="btn" onClick={() => switchDemoRole(r)}>
                     Preview {r.toUpperCase()}
                   </button>
