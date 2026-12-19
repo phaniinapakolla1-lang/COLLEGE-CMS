@@ -162,7 +162,7 @@ export const ActivityHistoryPage: React.FC = () => {
           </table></div>
         </div>
       )}
-      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 10 }}>Displayed history is limited to the latest 250 accessible records per tab. This screen does not allow editing or deleting audit history.</div>
+      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 10 }}>Displayed history is limited to the latest 250 accessible records per tab. Timetable history starts when the history trigger is installed; earlier timetable changes cannot be reconstructed by this feature. This screen does not allow editing or deleting audit history.</div>
     </div>
   );
 };
