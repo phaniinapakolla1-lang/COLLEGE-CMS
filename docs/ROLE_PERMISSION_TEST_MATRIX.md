@@ -48,7 +48,7 @@ Use separate approved test accounts for every role. Do not reuse Admin credentia
 - An anonymous caller cannot execute guarded \`admin_*\` SECURITY DEFINER RPCs, \`next_certificate_number\`, or \`record_erp_migration\`.
 - Authenticated Admin/HOD application flows that legitimately call the guarded RPCs continue to succeed.
 - Attempts to insert/update/delete timetable history directly as a browser user fail; the timetable trigger records slot changes.
-- HOD cannot read another department's timetable-history records or audit logs.
+- HOD cannot read another department's timetable-history records. The existing audit_logs policy currently scopes by the acting user's department snapshot/profile, not always by the target record's department; verify this carefully in staging and reconcile entity-level scoping before treating it as full department isolation.
 
 ## Attendance calculation fixtures
 
