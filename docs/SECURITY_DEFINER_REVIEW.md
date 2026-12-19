@@ -25,6 +25,7 @@ An execution grant is not by itself proof of an exploitable function. Function b
 - Restrict `next_certificate_number(text)` to approved Admin/HOD callers and remove public/anon access. The existing request-review RPC calls it after its own Admin/HOD authorization.
 - Remove client execution of `record_erp_migration(text,text,text)`. Migration metadata recording is an operator/database-owner action, not a browser RPC.
 - Keep the current role and review checks in the application; this is defense in depth, not a replacement for function-body authorization.
+- Replace the existing trg_fn_block_student_attendance_correction behavior that rejected every Student request. The revised trigger accepts an approved Student only when requested_by and student_id both match auth.uid(); the new INSERT RLS policy still enforces conducted-session and historical enrollment scope. OD remains in the separate OD workflow.
 
 ## Findings still requiring a separate fix
 
