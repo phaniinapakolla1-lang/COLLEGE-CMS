@@ -25,7 +25,10 @@ These documents were prepared from the current main-branch source and a read-onl
 4. [Audit Findings & Recommendations](docs/ERP_AUDIT_FINDINGS_AND_RECOMMENDATIONS_2026-12-17.md) — end-to-end process maps, target operating model, role responsibilities, priority improvements and institutional decisions required.
 
 - [Attendance Mapping & Calculation Review](docs/ATTENDANCE_MAPPING_AND_CALCULATION_FIX_2026-12-17.md)
-- [Assignment Analytics Data-Loading Fix](docs/ASSIGNMENT_ANALYTICS_DATA_LOADING_FIX_2026-12-17.md) — array/object API normalization, guarded batching and regression coverage. — canonical data mapping, percentage rule, historical-section handling, regression tests and the remaining database-view reconciliation note.
+- [Assignment Analytics Data-Loading Fix](docs/ASSIGNMENT_ANALYTICS_DATA_LOADING_FIX_2026-12-17.md) — canonical data mapping, percentage rule, historical-section handling and regression coverage.
+- [Supabase Migration Reconciliation](docs/DB_MIGRATION_RECONCILIATION.md) — the confirmed project and missing historical SQL chain must be reconciled before new migrations are applied.
+- [Security Definer Review](docs/SECURITY_DEFINER_REVIEW.md) — initial function grant audit and targeted controls.
+- [Backup & Restore Runbook](docs/OPERATIONS_BACKUP_AND_RESTORE.md) — database, Storage, source and deployment recovery procedure.
 
 ## Supporting project records
 
