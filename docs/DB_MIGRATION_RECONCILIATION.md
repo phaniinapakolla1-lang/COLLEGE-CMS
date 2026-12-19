@@ -42,4 +42,4 @@ Use `supabase migration repair` only to reconcile migration-history metadata aft
 
 `docs/sql/20261219_03_critical_controls.sql` contains the proposed attendance, correction-request, timetable-history and security changes. It is a reviewed deployment draft, **not yet a source-controlled Supabase migration**, and must not be run until the production target and baseline are verified.
 
-The migration chain is intentionally not labelled complete until this reconciliation is done.
+The migration chain is intentionally not labelled complete until this reconciliation is done. Timetable change history in the proposed critical-controls script begins only when its trigger is installed; the change log cannot recreate timetable versions from before that date.
