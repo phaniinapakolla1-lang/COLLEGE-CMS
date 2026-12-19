@@ -14,7 +14,9 @@ The repository `phaniinapakolla1-lang/COLLEGE-CMS` is connected to the Vercel Ho
 - No custom domain is attached to this new project.
 - SSO protection is enabled for Vercel-owned deployment URLs.
 
-The first deployment was built from the merged ERP code. It returned HTTP 200 for the home page, but direct refreshes at `/admin` and `/student/attendance` initially returned 404. The root `vercel.json` now rewrites SPA paths to `/index.html`; verify those routes after the next deployment.
+The first deployment was built from the merged ERP code. It returned HTTP 200 for the home page, but direct refreshes at `/admin` and `/student/attendance` initially returned 404. The root `vercel.json` now rewrites SPA paths to `/index.html`. After the rewrite deployment, `/`, `/admin`, `/student/attendance`, `/manifest.webmanifest` and `/icon.svg` all returned HTTP 200. GitHub Actions run #62 also passed the Vercel routing regression test, TypeScript check and production build.
+
+The deployment serves the static app but does **not** yet have a Supabase connection: the environment variable inventory is empty and the built JavaScript includes the `unconfigured.invalid` fallback. Do not use the deployment for real student or faculty workflows until the intended Supabase project and public key are configured and the authentication/RLS smoke tests pass.
 
 ## Required frontend environment variables
 
