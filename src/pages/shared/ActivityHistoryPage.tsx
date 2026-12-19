@@ -142,7 +142,7 @@ export const ActivityHistoryPage: React.FC = () => {
         </div>
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          {timetableError && <div className="erp-alert erp-alert-warn" role="status">{timetableError}</div>}
+          {timetableError && <div className="badge badge-warn" role="status" style={{ display: 'block', margin: 12, padding: '8px 12px' }}>{timetableError}</div>}
           <div className="erp-table-wrap"><table className="erp-table">
             <thead><tr><th>Date &amp; Time</th><th>Change</th><th>Teaching Assignment</th><th>Actor</th><th>Before</th><th>After</th></tr></thead>
             <tbody>
