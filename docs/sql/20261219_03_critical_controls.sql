@@ -306,6 +306,126 @@ CREATE UNIQUE INDEX IF NOT EXISTS attendance_correction_one_pending_per_session_
 ON public.attendance_correction_requests (session_id, student_id)
 WHERE status = 'pending';
 
+-- Ensure the existing reviewer can approve a valid correction for the enrollment
+-- that was active on the original session date, even after the student is promoted.
+-- HOD archive restrictions remain enforced by the existing function above; Admin
+-- retains its existing explicit override for archived semesters/batches.
+CREATE OR REPLACE FUNCTION public.review_attendance_correction(
+  p_request_id uuid,
+  p_decision text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_role public.user_role;
+  v_dept uuid;
+  v_req record;
+  v_prev public.attendance_status;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF p_decision NOT IN ('approved', 'rejected') THEN RAISE EXCEPTION 'Invalid decision'; END IF;
+
+  SELECT role, department_id
+    INTO v_role, v_dept
+  FROM public.profiles
+  WHERE id = v_uid AND status = 'approved';
+
+  IF v_role IS NULL OR v_role NOT IN ('admin', 'hod') THEN
+    RAISE EXCEPTION 'Only Admin or HOD can review attendance corrections';
+  END IF;
+
+  SELECT
+    r.*,
+    p.department_id AS sess_dept,
+    s.status AS sess_status,
+    s.session_date AS sess_date,
+    ta.class_section_id AS sess_section_id
+  INTO v_req
+  FROM public.attendance_correction_requests r
+  JOIN public.attendance_sessions s ON s.id = r.session_id
+  JOIN public.teaching_assignments ta ON ta.id = s.teaching_assignment_id
+  JOIN public.class_sections cs ON cs.id = ta.class_section_id
+  JOIN public.programs p ON p.id = cs.program_id
+  WHERE r.id = p_request_id
+  FOR UPDATE OF r;
+
+  IF NOT FOUND THEN RAISE EXCEPTION 'Correction request not found'; END IF;
+  IF v_req.status <> 'pending' THEN RAISE EXCEPTION 'Correction request has already been reviewed'; END IF;
+  IF v_role = 'hod' AND v_req.sess_dept IS DISTINCT FROM v_dept THEN
+    RAISE EXCEPTION 'HOD can only review attendance corrections in their own department';
+  END IF;
+
+  IF p_decision = 'approved' AND v_req.sess_status = 'cancelled' THEN
+    RAISE EXCEPTION 'Cannot approve an attendance correction on a cancelled session.';
+  END IF;
+
+  IF v_role <> 'admin' AND NOT public.is_section_active_for_faculty(v_req.sess_section_id) THEN
+    RAISE EXCEPTION 'Cannot modify attendance for an archived semester or passed-out batch. Only Admin can override archived records.';
+  END IF;
+
+  SELECT status
+    INTO v_prev
+  FROM public.attendance_records
+  WHERE session_id = v_req.session_id
+    AND student_id = v_req.student_id;
+
+  UPDATE public.attendance_correction_requests
+  SET status = p_decision,
+      previous_status = COALESCE(previous_status, v_prev),
+      reviewed_by = v_uid,
+      reviewed_at = now()
+  WHERE id = p_request_id;
+
+  IF p_decision = 'approved' THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.attendance_sessions s
+      JOIN public.teaching_assignments ta
+        ON ta.id = s.teaching_assignment_id
+      JOIN public.enrollments e
+        ON e.class_section_id = ta.class_section_id
+      WHERE s.id = v_req.session_id
+        AND s.status = 'conducted'
+        AND e.student_id = v_req.student_id
+        AND e.enrolled_at::date <= s.session_date
+        AND (e.promoted_at IS NULL OR e.promoted_at::date >= s.session_date)
+    ) THEN
+      RAISE EXCEPTION 'Student was not enrolled in this class on the attendance session date';
+    END IF;
+
+    INSERT INTO public.attendance_records (session_id, student_id, status)
+    VALUES (v_req.session_id, v_req.student_id, v_req.requested_status)
+    ON CONFLICT (session_id, student_id)
+    DO UPDATE SET status = EXCLUDED.status;
+  END IF;
+
+  INSERT INTO public.notifications (user_id, title, body, link_url)
+  VALUES (
+    v_req.student_id,
+    'Attendance correction ' || p_decision,
+    'Your attendance correction request was ' || p_decision || '.',
+    '/student/attendance'
+  );
+
+  INSERT INTO public.audit_logs (
+    table_name, record_id, action, old_data, new_data, changed_by, reason
+  )
+  VALUES (
+    'attendance_correction_requests',
+    p_request_id,
+    'REVIEW_ATTENDANCE_CORRECTION',
+    jsonb_build_object('previous_status', v_prev),
+    jsonb_build_object('decision', p_decision, 'new_status', v_req.requested_status),
+    v_uid,
+    v_req.reason
+  );
+END;
+$function$;
+
 -- ---------------------------------------------------------------------------
 -- 4. Store an append-only history of weekly timetable slot changes.
 -- Only Admin/HOD can read it (HOD rows are department-scoped). Inserts are
