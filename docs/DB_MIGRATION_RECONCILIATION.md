@@ -4,7 +4,9 @@
 
 ## What was verified
 
-- The checked-in repository branch has no `supabase/migrations` directory containing the historical SQL migration chain.
+- The current `COLLEGE-CMS` main tree contains 142 tracked paths and has no `supabase/migrations`, `migrations`, `db/migrations`, or `sql/migrations` directory.
+- A separate private repository, `phaniinapakolla1-lang/erpfinal`, does contain 57 SQL artifacts under `supabase/migrations` at commit `b014a06b214224a3ca152bbc873e211544cd8fa9`. Its `package.json` identifies application version 5.6.1, whereas the current `COLLEGE-CMS` application is version 5.8.58. The legacy directory also has duplicated numeric prefixes 043–047 because it contains preflight/verification SQL alongside migration scripts. This older repository is a useful historical reference, but its scripts are not yet verified as the complete/current migration chain for `COLLEGE-CMS` or either linked Supabase project. Do not copy them blindly into an active Supabase CLI migration directory or execute them in sequence.
+- No migration scripts were copied into the active `supabase/migrations` directory. The current reviewable change remains in `docs/sql/20261219_03_critical_controls.sql` and is not applied.
 - A read-only connection to the Supabase project named `phaniinapakolla1-lang's Project` exposed five rows in Supabase-managed migration history:
   - `20261216093457 optimize_submission_read_rls_policies_20261216`
   - `20261216094806 fix_review_student_request_column_names_20261216`
