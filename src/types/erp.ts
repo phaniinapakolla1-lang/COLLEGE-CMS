@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'hod' | 'faculty' | 'student' | 'exam_controller' | 'onboarding_staff';
+export type UserRole = 'admin' | 'hod' | 'faculty' | 'student' | 'exam_controller' | 'onboarding_staff' | 'technical_support';
 export type AccountStatus = 'pending' | 'approved' | 'rejected' | 'disabled';
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'od';
 export type AssignmentState = 'draft' | 'published' | 'closed' | 'archived';
