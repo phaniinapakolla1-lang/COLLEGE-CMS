@@ -144,7 +144,7 @@ export const AdminReportsPage: React.FC = () => {
       <ToastPopup toast={toast} onClose={() => setToast(null)} />
       <div className="page-header">
         <div>
-          <h1 className="page-title">{isTechnicalSupport ? 'Technical Support Inbox' : 'Problem Reports &amp; Support Inbox'}</h1>
+          <h1 className="page-title">{isTechnicalSupport ? 'Technical Support Inbox' : 'Problem Reports & Support Inbox'}</h1>
           <p className="page-sub">Reports are shared with Admin and Technical Support. Completed tickets can be deleted manually; no automatic cleanup is enabled.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
