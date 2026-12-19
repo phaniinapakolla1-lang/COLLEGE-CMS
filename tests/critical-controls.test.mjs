@@ -30,6 +30,9 @@ test('student and faculty correction requests are backed by strict requester sco
   assert.ok(sql.includes('corrections_insert_authorized_requester'));
   assert.ok(sql.includes("student_id = auth.uid()"));
   assert.ok(sql.includes('ta.faculty_id = auth.uid()'));
+  assert.ok(sql.includes('public.review_attendance_correction'));
+  assert.ok(sql.includes('e.promoted_at::date >= s.session_date'));
+  assert.ok(sql.includes('e.enrolled_at::date <= s.session_date'));
   assert.ok(sql.includes('attendance_correction_one_pending_per_session_student'));
 });
 
