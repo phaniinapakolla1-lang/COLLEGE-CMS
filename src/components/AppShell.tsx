@@ -818,7 +818,7 @@ export const AppShell: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" className="btn" onClick={() => setShowReportModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={repBusy}>{repBusy ? 'Sending...' : 'Send to Admin &amp; Technical Support'}</button>
+                <button type="submit" className="btn btn-primary" disabled={repBusy}>{repBusy ? 'Sending...' : 'Send to Admin & Technical Support'}</button>
               </div>
             </form>
           </div>
