@@ -28,6 +28,8 @@ test('student and faculty correction requests are backed by strict requester sco
   assert.ok(correction.includes("from('attendance_correction_requests').insert"));
   assert.ok(correction.includes('requested_by: profile.id'));
   assert.ok(sql.includes('corrections_insert_authorized_requester'));
+  assert.ok(sql.includes('trg_fn_block_student_attendance_correction'));
+  assert.ok(sql.includes('Students may submit correction requests only for their own attendance'));
   assert.ok(sql.includes("student_id = auth.uid()"));
   assert.ok(sql.includes('ta.faculty_id = auth.uid()'));
   assert.ok(sql.includes('public.review_attendance_correction'));
