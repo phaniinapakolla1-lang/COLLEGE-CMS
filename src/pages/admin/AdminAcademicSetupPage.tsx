@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronDown, Copy, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Pencil, Plus, Printer, Trash2, X, RefreshCw, CheckCircle2, Circle } from 'lucide-react';
 import { fetchPeriods, Period, savePeriods } from '../../lib/periods';
 import { useAuth } from '../../contexts/AuthContext';
 import { isDemoProfile, supabase } from '../../lib/supabase';
@@ -82,6 +82,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
   const [subSpecId, setSubSpecId] = useState('');
   const [notice, setNotice] = useState('');
   const [setupLoading, setSetupLoading] = useState(!demo);
+  const [showSetupChecklist, setShowSetupChecklist] = useState(false);
 
   const [departments, setDepartments] = useState<Array<{ id: string; code: string; name: string }>>(
     demo ? [{ id: 'd1', code: 'CS', name: 'Computer Science & Applications' }] : []
@@ -583,12 +584,18 @@ export const AdminAcademicSetupPage: React.FC = () => {
       setDepartments([{ id: String(Date.now()), code, name: deptName }, ...departments]);
     } else {
       const { data: createdDept, error } = await supabase.from('departments').insert({ code, name: deptName }).select('id').single();
+      let collegeMappingError = '';
       if (!error && createdDept?.id && newDeptCollegeIds.length > 0) {
-        await supabase.from('department_college_codes').insert(
+        const { error: mappingError } = await supabase.from('department_college_codes').insert(
           newDeptCollegeIds.map((college_code_id) => ({ department_id: createdDept.id, college_code_id }))
         );
+        if (mappingError) collegeMappingError = mappingError.message;
       }
-      setNotice(error ? error.message : `Department ${code} saved.`);
+      setNotice(error
+        ? `Could not create department: ${error.message}`
+        : collegeMappingError
+          ? `Department ${code} was created, but its college-code links could not be saved: ${collegeMappingError}. Open the department row and set the applicable college codes.`
+          : `Department ${code} and its college-code links were saved.`);
       if (!error) await loadAllLive();
     }
     setDeptCode('');
@@ -1535,6 +1542,22 @@ export const AdminAcademicSetupPage: React.FC = () => {
     await loadAllLive();
   };
 
+  const activeBatchCount = batches.filter((batch) => batch.status === 'active').length;
+  const setupChecklist: Array<{ key: AcademicSetupTab; title: string; detail: string; count: number; ready: boolean }> = [
+    { key: 'college_codes', title: 'College codes', detail: 'Create the institution or campus codes used to keep records separated.', count: collegeCodes.filter((code) => code.is_active).length, ready: collegeCodes.some((code) => code.is_active) },
+    { key: 'departments', title: 'Departments', detail: 'Create departments and connect them to applicable college codes.', count: departments.length, ready: departments.length > 0 },
+    { key: 'programs', title: 'Programmes', detail: 'Configure active programmes, duration, study years and semester count.', count: programs.filter((program) => program.is_active).length, ready: programs.some((program) => program.is_active) },
+    { key: 'semesters', title: 'Academic years & semesters', detail: 'Create the academic year and its semester records.', count: semesters.length, ready: semesters.length > 0 },
+    { key: 'subjects', title: 'Shared subjects', detail: 'Map subjects to the correct programme and semester.', count: subjects.length, ready: subjects.length > 0 },
+    { key: 'batches', title: 'Active intake batches', detail: 'Create the intake batch before opening its class sections.', count: activeBatchCount, ready: activeBatchCount > 0 },
+    { key: 'sections', title: 'Class sections', detail: 'Create sections for the correct college code, programme, semester and batch.', count: classSections.length, ready: classSections.length > 0 },
+    { key: 'faculty_map', title: 'Faculty / subject mappings', detail: 'Assign the primary faculty and any co-teachers to section subjects.', count: mappings.length, ready: mappings.length > 0 },
+    { key: 'timetable', title: 'Weekly timetable', detail: 'Configure daily periods and add weekly timetable slots.', count: timetable.length, ready: timetable.length > 0 },
+  ];
+  const setupReadyCount = setupChecklist.filter((item) => item.ready).length;
+  const setupReadyPercent = Math.round((setupReadyCount / setupChecklist.length) * 100);
+  const nextSetupTask = setupChecklist.find((item) => !item.ready);
+
   const handleSaveTimetableSlot = async (id: string) => {
     const room = editSlotDraft.room.trim() || null;
     if (demo) {
@@ -1559,6 +1582,9 @@ export const AdminAcademicSetupPage: React.FC = () => {
           <p className="erp-v2-hero-sub">Configure static college structure &amp; shared curriculum once, then run dynamic batches, sections, faculty matrix, timetables &amp; promotions cleanly.</p>
         </div>
         <div className="erp-v2-hero-actions">
+          <button type="button" className="btn" onClick={() => void loadAllLive()} disabled={setupLoading}>
+            <RefreshCw size={14} className={setupLoading ? 'spin' : ''} /> {setupLoading ? 'Refreshing…' : 'Refresh setup data'}
+          </button>
           <Link
             to="/admin/users"
             className={`erp-v2-sync-pill ${userSyncStats.pending > 0 ? 'is-warn' : ''}`}
@@ -1596,39 +1622,51 @@ export const AdminAcademicSetupPage: React.FC = () => {
       {setupLoading && <div className="erp-alert" role="status" style={{ marginBottom: 14 }}><span className="loading-spinner" /> Loading academic configuration…</div>}
       {notice && <div className="erp-alert" role="status" style={{ marginBottom: 14, flexWrap: 'wrap' }}>{notice}{notice.startsWith('Could not load Academic Setup:') && <button type="button" className="btn" onClick={() => void loadAllLive()}>Retry</button>}</div>}
 
-      {!setupLoading && (() => {
-        const nextStep: { label: string; target: typeof tab } | null =
-          departments.length === 0
-            ? { label: 'Step 1: Add your first Department', target: 'departments' }
-            : programs.length === 0
-            ? { label: 'Step 2: Add Programmes under your Departments', target: 'programs' }
-            : semesters.length === 0
-            ? { label: 'Step 3: Add Academic Years & Semesters', target: 'semesters' }
-            : subjects.length === 0
-            ? { label: 'Step 5: Add Subjects for your Programmes', target: 'subjects' }
-            : mappings.length === 0
-            ? { label: 'Step 6: Create Classes & Map Faculty to Subjects', target: 'faculty_map' }
-            : timetable.length === 0
-            ? { label: 'Step 7: Configure Daily Periods & Weekly Timetable', target: 'timetable' }
-            : null;
-        return (
-          <div className={`erp-v2-progress-banner ${nextStep ? '' : 'is-complete'}`}>
-            <div style={{ fontSize: 13 }}>
-              <strong>Setup Progress:</strong>{' '}
-              {nextStep ? (
-                <span>Next recommended action — <strong>{nextStep.label}</strong></span>
-              ) : (
-                <span style={{ color: 'var(--success)', fontWeight: 600 }}>All core academic setup steps are configured.</span>
-              )}
+      {!setupLoading && (
+        <section className="admin-setup-readiness card" aria-labelledby="admin-setup-readiness-title">
+          <div className="admin-setup-readiness-top">
+            <div>
+              <span className="admin-setup-readiness-eyebrow">Configuration health</span>
+              <h2 id="admin-setup-readiness-title">Academic setup checklist</h2>
+              <p>Track the core configuration from campus structure through timetable setup. Select any item to open its workspace.</p>
             </div>
-            {nextStep && tab !== nextStep.target && (
-              <button type="button" className="btn btn-primary" style={{ padding: '5px 12px', fontSize: 12 }} onClick={() => setTab(nextStep.target)}>
-                Go to {nextStep.label.split(':')[0]}
-              </button>
-            )}
+            <div className="admin-setup-readiness-score">
+              <strong>{setupReadyCount}<span> / {setupChecklist.length}</span></strong>
+              <small>areas configured</small>
+            </div>
           </div>
-        );
-      })()}
+          <div className="admin-setup-progress-track" role="progressbar" aria-label="Academic setup completeness" aria-valuemin={0} aria-valuemax={setupChecklist.length} aria-valuenow={setupReadyCount}>
+            <span style={{ width: setupReadyPercent + '%' }} />
+          </div>
+          <div className="admin-setup-readiness-footer">
+            {nextSetupTask ? (
+              <div><strong>Next recommended step:</strong> {nextSetupTask.title} <span>({nextSetupTask.count} configured)</span></div>
+            ) : (
+              <div className="is-complete"><CheckCircle2 size={15} /> All core setup areas have at least one configured record.</div>
+            )}
+            <div className="admin-setup-readiness-actions">
+              {nextSetupTask && <button type="button" className="btn btn-primary" onClick={() => setTab(nextSetupTask.key)}>Open next step <span aria-hidden="true">→</span></button>}
+              <button type="button" className="btn" onClick={() => setShowSetupChecklist((current) => !current)} aria-expanded={showSetupChecklist}>
+                {showSetupChecklist ? 'Hide checklist' : 'View checklist'}
+              </button>
+            </div>
+          </div>
+          {showSetupChecklist && (
+            <div className="admin-setup-checklist-grid">
+              {setupChecklist.map((item, index) => (
+                <button type="button" key={item.key} className={'admin-setup-checklist-item ' + (item.ready ? 'is-ready' : 'is-pending')} onClick={() => setTab(item.key)}>
+                  <span className="admin-setup-checklist-icon">{item.ready ? <CheckCircle2 size={17} /> : <Circle size={17} />}</span>
+                  <span className="admin-setup-checklist-copy">
+                    <strong>{index + 1}. {item.title}</strong>
+                    <small>{item.detail}</small>
+                  </span>
+                  <span className="admin-setup-checklist-count">{item.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {(() => {
         const stageDefs: Array<{
@@ -1644,7 +1682,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 1,
             shortTitle: 'College Structure',
             title: 'Stage 1 · College Structure (Static)',
-            badge: departments.length > 0 && programs.length > 0 ? 'Ready' : 'Do First',
+            badge: collegeCodes.some((code) => code.is_active) && departments.length > 0 && programs.some((program) => program.is_active) ? 'Ready' : 'Setup',
             desc: 'Define campuses (AURI / AURR), Departments & Programmes with semester counts. No batches needed here.',
             items: [
               { key: 'college_codes', label: `0. College Codes (${collegeCodes.length})` },
@@ -1656,7 +1694,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 2,
             shortTitle: 'Shared Curriculum',
             title: 'Stage 2 · Shared Curriculum (Static)',
-            badge: subjects.length > 0 ? 'Ready' : 'Next',
+            badge: semesters.length > 0 && subjects.length > 0 ? 'Ready' : 'Setup',
             desc: 'Add subjects once per Programme & Semester (shared across campuses) plus Year 2 specializations.',
             items: [
               { key: 'semesters', label: `3. Academic Years & Semesters (${semesters.length})` },
@@ -1668,7 +1706,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 3,
             shortTitle: 'Batches & Sections',
             title: 'Stage 3 · Batches & Sections (Dynamic)',
-            badge: 'Daily Hub',
+            badge: activeBatchCount > 0 && classSections.length > 0 && mappings.length > 0 ? 'Ready' : 'Setup',
             badgePrimary: true,
             desc: 'Manage active intake batches, sections, subjects, faculty matrix, bulk student enrollment & promotions.',
             items: [
@@ -1681,7 +1719,7 @@ export const AdminAcademicSetupPage: React.FC = () => {
             num: 4,
             shortTitle: 'Timetable & Archives',
             title: 'Stage 4 · Timetable & Archives',
-            badge: 'Schedule & Audit',
+            badge: timetable.length > 0 ? 'Configured' : 'Schedule next',
             desc: 'Weekly timetable for active sections, N+2 backlog ledger, and read-only pass-out archives.',
             items: [
               { key: 'timetable', label: `7. Periods & Timetable (${timetable.length})` },

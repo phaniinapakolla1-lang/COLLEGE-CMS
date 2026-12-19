@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Edit3, ExternalLink, Plus, UserX, UserPlus, X } from 'lucide-react';
+import { Edit3, ExternalLink, Plus, UserX, UserPlus, X, Search, CheckCircle2, Clock3, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllRows, isDemoProfile, supabase, supabaseSignUpOnly } from '../../lib/supabase';
 import { AccountStatus, UserRole } from '../../types/erp';
@@ -56,6 +56,8 @@ export const AdminUsersPage: React.FC = () => {
       : []
   );
   const [pendingDecisionId, setPendingDecisionId] = useState('');
+  const [pendingSearch, setPendingSearch] = useState('');
+  const [pendingRoleFilter, setPendingRoleFilter] = useState<'all' | UserRole>('all');
   const [allUsers, setAllUsers] = useState<AdminUserRow[]>([]);
   const [departments, setDepartments] = useState<Array<{ id: string; code: string; name: string }>>([]);
   const [programs, setPrograms] = useState<Array<{ id: string; department_id: string; code: string; name: string; is_active: boolean }>>([]);
@@ -446,6 +448,7 @@ export const AdminUsersPage: React.FC = () => {
 
   const handleBulkPendingDecision = async (status: 'approved' | 'rejected') => {
     if (selectedPendingIds.size === 0 || bulkApproveBusy) return;
+    if (status === 'rejected' && !window.confirm('Reject ' + selectedPendingIds.size + ' selected registration request(s)?')) return;
     if (demo) {
       setPending((p) => p.filter((x) => !selectedPendingIds.has(x.id)));
       setSelectedPendingIds(new Set());
@@ -455,6 +458,7 @@ export const AdminUsersPage: React.FC = () => {
     setBulkApproveBusy(true);
     let ok = 0;
     let fail = 0;
+    const failedIds: string[] = [];
     try {
       for (const pid of [...selectedPendingIds]) {
         const row = pending.find((x) => x.id === pid);
@@ -464,10 +468,11 @@ export const AdminUsersPage: React.FC = () => {
           ok++;
         } catch {
           fail++;
+          failedIds.push(pid);
         }
       }
-      setSelectedPendingIds(new Set());
-      setCsvNotice(`Bulk ${status}: ${ok} succeeded${fail ? `, ${fail} failed` : ''}.`);
+      setSelectedPendingIds(new Set(failedIds));
+      setCsvNotice(`Bulk ${status}: ${ok} succeeded${fail ? `, ${fail} failed. Failed requests remain selected for review and retry` : ''}.`);
       await loadUsers();
     } finally {
       setBulkApproveBusy(false);
@@ -968,6 +973,25 @@ export const AdminUsersPage: React.FC = () => {
   }, [enrollStudentId, sections, eligibleEnrollmentSections, enrollSectionId]);
 
   const unassignedStudentCount = allUsers.filter((x) => x.role === 'student' && !x.class_section_id).length;
+  const filteredPending = pending.filter((user) => {
+    if (pendingRoleFilter !== 'all' && user.requested !== pendingRoleFilter) return false;
+    const query = pendingSearch.trim().toLowerCase();
+    return !query || (user.name || '').toLowerCase().includes(query) || (user.email || '').toLowerCase().includes(query);
+  });
+  const visiblePendingIds = filteredPending.map((user) => user.id);
+  const allVisiblePendingSelected = visiblePendingIds.length > 0 && visiblePendingIds.every((id) => selectedPendingIds.has(id));
+  const pendingRoleCounts: Record<string, number> = pending.reduce((counts, user) => {
+    counts[user.requested] = (counts[user.requested] || 0) + 1;
+    return counts;
+  }, {} as Record<string, number>);
+  const toggleVisiblePendingSelection = () => {
+    setSelectedPendingIds((previous) => {
+      const next = new Set(previous);
+      if (allVisiblePendingSelected) visiblePendingIds.forEach((id) => next.delete(id));
+      else visiblePendingIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
 
   return (
     <div className="erp-content">
@@ -1300,7 +1324,7 @@ export const AdminUsersPage: React.FC = () => {
             <div>
               <label style={{ fontSize: 12, fontWeight: 600 }}>Role *</label>
               <select value={newRole} onChange={(e) => setNewRole(e.target.value as UserRole)}>
-                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="admin">Admin</option>
+                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option><option value="admin">Admin</option>
               </select>
             </div>
             <div>
@@ -1499,7 +1523,7 @@ export const AdminUsersPage: React.FC = () => {
             <div>
               <label style={{ fontSize: 12, fontWeight: 600 }}>Role</label>
               <select value={editRole} onChange={(e) => setEditRole(e.target.value as UserRole)}>
-                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="admin">Admin</option>
+                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option><option value="admin">Admin</option>
               </select>
             </div>
             <div>
@@ -1687,136 +1711,182 @@ export const AdminUsersPage: React.FC = () => {
         </div>
       )}
 
-      <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 20 }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ fontWeight: 700 }}>Pending Registrations &amp; Approvals ({pending.length})</div>
-          {pending.length > 0 && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn"
-                style={{ padding: '4px 10px', fontSize: 12 }}
-                onClick={() => setSelectedPendingIds(selectedPendingIds.size === pending.length ? new Set() : new Set(pending.map((x) => x.id)))}
-              >
-                {selectedPendingIds.size === pending.length ? 'Clear All' : `Select All (${pending.length})`}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ padding: '4px 10px', fontSize: 12 }}
-                disabled={selectedPendingIds.size === 0 || bulkApproveBusy}
-                onClick={() => void handleBulkPendingDecision('approved')}
-              >
-                {bulkApproveBusy ? 'Processing…' : `Approve Selected (${selectedPendingIds.size})`}
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                style={{ padding: '4px 10px', fontSize: 12 }}
-                disabled={selectedPendingIds.size === 0 || bulkApproveBusy}
-                onClick={() => void handleBulkPendingDecision('rejected')}
-              >
-                Reject Selected ({selectedPendingIds.size})
-              </button>
-            </div>
-          )}
+      <section className="admin-approval-panel card" aria-labelledby="admin-approval-title">
+        <div className="admin-approval-heading">
+          <div>
+            <span className="admin-approval-eyebrow">Review queue</span>
+            <h2 id="admin-approval-title">Pending Registrations &amp; Approvals</h2>
+            <p>Review each request, confirm its portal role, and optionally attach the correct academic placement before approval.</p>
+          </div>
+          <div className="admin-approval-count"><strong>{pending.length}</strong><span>awaiting review</span></div>
         </div>
-        <div className="erp-table-wrap"><table className="erp-table">
-          <thead>
-            <tr>
-              <th style={{ width: 34 }}>
-                {pending.length > 0 && (
-                  <input
-                    type="checkbox"
-                    style={{ width: 'auto' }}
-                    checked={selectedPendingIds.size === pending.length && pending.length > 0}
-                    onChange={() => setSelectedPendingIds(selectedPendingIds.size === pending.length ? new Set() : new Set(pending.map((x) => x.id)))}
-                  />
-                )}
-              </th>
-              <th>Applicant</th>
-              <th>Role</th>
-              <th>Academic Assignment (Stored on Approval)</th>
-              <th>Decision</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pending.length === 0 ? (
-              <tr><td colSpan={5} style={{ color: 'var(--text-muted)' }}>No pending registrations right now.</td></tr>
-            ) : (
-              pending.map((u) => {
-                const d = getPendingDraft(u.id);
-                const isStu = u.requested === 'student';
-                const pDepts = departments.filter((dep) => !isStu || !d.collegeCodeId || !deptCollegeMap[dep.id]?.length || deptCollegeMap[dep.id].includes(d.collegeCodeId));
-                const pProgs = programs.filter((pr) => pr.is_active && (!d.deptId || pr.department_id === d.deptId));
-                const pBatches = activeBatches.filter((b) => (!d.programId || b.program_id === d.programId) && true);
-                const pSecs = sections.filter((s) => (!d.programId || s.programId === d.programId) && (!d.collegeCodeId || !s.collegeCodeId || s.collegeCodeId === d.collegeCodeId) && (!d.batchId || !s.batchId || s.batchId === d.batchId));
-                return (
-                <tr key={u.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      style={{ width: 'auto' }}
-                      checked={selectedPendingIds.has(u.id)}
-                      onChange={() => setSelectedPendingIds((prev) => { const next = new Set(prev); if (next.has(u.id)) next.delete(u.id); else next.add(u.id); return next; })}
-                    />
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{u.name}</div>
-                    <div className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
-                  </td>
-                  <td>
-                    <select style={{ width: 'auto', fontSize: 12 }} value={u.requested} onChange={(e) => setPending((p) => p.map((x) => (x.id === u.id ? { ...x, requested: e.target.value } : x)))}>
-                      <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="admin">Admin</option>
+        <div className="admin-approval-toolbar">
+          <label className="admin-approval-search">
+            <Search size={16} />
+            <input value={pendingSearch} onChange={(e) => setPendingSearch(e.target.value)} placeholder="Search applicant name or email" aria-label="Search pending applicants" />
+            {pendingSearch && <button type="button" onClick={() => setPendingSearch('')} aria-label="Clear applicant search"><X size={14} /></button>}
+          </label>
+          <label className="admin-approval-role-filter">
+            <span>Requested role</span>
+            <select value={pendingRoleFilter} onChange={(e) => setPendingRoleFilter(e.target.value as 'all' | UserRole)}>
+              <option value="all">All roles ({pending.length})</option>
+              <option value="student">Students ({pendingRoleCounts.student || 0})</option>
+              <option value="faculty">Faculty ({pendingRoleCounts.faculty || 0})</option>
+              <option value="hod">HOD ({pendingRoleCounts.hod || 0})</option>
+              <option value="exam_controller">Exam Controller ({pendingRoleCounts.exam_controller || 0})</option>
+              <option value="onboarding_staff">Onboarding Staff ({pendingRoleCounts.onboarding_staff || 0})</option>
+              <option value="technical_support">Technical Support ({pendingRoleCounts.technical_support || 0})</option>
+              <option value="admin">Admin ({pendingRoleCounts.admin || 0})</option>
+            </select>
+          </label>
+          <div className="admin-approval-visible-count">Showing <strong>{filteredPending.length}</strong> of {pending.length}</div>
+        </div>
+        {pending.length > 0 && (
+          <div className="admin-approval-bulkbar">
+            <label className="admin-approval-select-visible">
+              <input type="checkbox" checked={allVisiblePendingSelected} onChange={toggleVisiblePendingSelection} />
+              <span>Select visible ({filteredPending.length})</span>
+            </label>
+            <span className="admin-approval-selected-count">{selectedPendingIds.size} selected</span>
+            <div className="admin-approval-bulk-actions">
+              <button type="button" className="btn btn-primary" disabled={selectedPendingIds.size === 0 || bulkApproveBusy || Boolean(pendingDecisionId)} onClick={() => void handleBulkPendingDecision('approved')}>
+                <CheckCircle2 size={14} /> {bulkApproveBusy ? 'Processing…' : 'Approve selected (' + selectedPendingIds.size + ')'}
+              </button>
+              <button type="button" className="btn btn-danger" disabled={selectedPendingIds.size === 0 || bulkApproveBusy || Boolean(pendingDecisionId)} onClick={() => void handleBulkPendingDecision('rejected')}>
+                Reject selected ({selectedPendingIds.size})
+              </button>
+              {selectedPendingIds.size > 0 && <button type="button" className="btn" onClick={() => setSelectedPendingIds(new Set())}>Clear selection</button>}
+            </div>
+          </div>
+        )}
+        <div className="admin-approval-list">
+          {pending.length === 0 ? (
+            <div className="admin-approval-empty"><CheckCircle2 size={26} /><strong>No pending registrations</strong><span>All registration requests have been reviewed.</span></div>
+          ) : filteredPending.length === 0 ? (
+            <div className="admin-approval-empty"><Search size={24} /><strong>No matching applicants</strong><span>Try another name, email address, or requested role.</span><button type="button" className="btn" onClick={() => { setPendingSearch(''); setPendingRoleFilter('all'); }}>Clear filters</button></div>
+          ) : filteredPending.map((u) => {
+            const d = getPendingDraft(u.id);
+            const isStu = u.requested === 'student';
+            const needsDepartment = isStu || u.requested === 'faculty' || u.requested === 'hod';
+            const pDepts = departments.filter((dep) => !isStu || !d.collegeCodeId || !deptCollegeMap[dep.id]?.length || deptCollegeMap[dep.id].includes(d.collegeCodeId));
+            const pProgs = programs.filter((pr) => pr.is_active && (!d.deptId || pr.department_id === d.deptId));
+            const pBatches = activeBatches.filter((b) =>
+              (!d.programId || b.program_id === d.programId) &&
+              (!d.collegeCodeId || !b.college_code_id || b.college_code_id === d.collegeCodeId)
+            );
+            const pSecs = sections.filter((section) =>
+              (!d.programId || section.programId === d.programId) &&
+              (!d.collegeCodeId || !section.collegeCodeId || section.collegeCodeId === d.collegeCodeId) &&
+              (!d.batchId || !section.batchId || section.batchId === d.batchId)
+            );
+            const isSaving = pendingDecisionId === u.id;
+            const isBusy = Boolean(pendingDecisionId) || bulkApproveBusy;
+            const missingStudentPlacement = isStu ? [
+              collegeCodes.some((code) => code.is_active) && !d.collegeCodeId ? 'college code' : '',
+              !d.deptId ? 'department' : '',
+              !d.programId ? 'programme' : '',
+              !d.batchId ? 'batch' : '',
+              !d.sectionId ? 'section' : '',
+            ].filter(Boolean) : [];
+            return (
+              <article className="admin-approval-card" key={u.id}>
+                <div className="admin-approval-card-top">
+                  <label className="admin-approval-card-check">
+                    <input type="checkbox" checked={selectedPendingIds.has(u.id)} disabled={isBusy} onChange={() => setSelectedPendingIds((previous) => {
+                      const next = new Set(previous);
+                      if (next.has(u.id)) next.delete(u.id);
+                      else next.add(u.id);
+                      return next;
+                    })} aria-label={'Select ' + u.name} />
+                  </label>
+                  <div className="admin-approval-avatar">{(u.name || u.email || '?').trim().charAt(0).toUpperCase()}</div>
+                  <div className="admin-approval-applicant"><strong>{u.name || 'Name not provided'}</strong><span>{u.email}</span></div>
+                  <label className="admin-approval-requested-role">
+                    <span>Portal role</span>
+                    <select value={u.requested} disabled={isBusy} onChange={(e) => setPending((previous) => previous.map((item) => item.id === u.id ? { ...item, requested: e.target.value } : item))}>
+                      <option value="student">Student</option>
+                      <option value="faculty">Faculty</option>
+                      <option value="hod">HOD</option>
+                      <option value="exam_controller">Exam Controller</option>
+                      <option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option>
+                      <option value="admin">Admin</option>
                     </select>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {isStu && collegeCodes.length > 0 && (
-                        <select style={{ width: 'auto', fontSize: 12 }} value={d.collegeCodeId} onChange={(e) => setPendingDraftField(u.id, { collegeCodeId: e.target.value, deptId: '', programId: '', batchId: '', sectionId: '' })}>
-                          <option value="">College Code…</option>
-                          {collegeCodes.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.code}{c.numeric_code ? `-${c.numeric_code}` : ''}</option>)}
-                        </select>
+                  </label>
+                </div>
+                {needsDepartment && (
+                  <div className="admin-approval-placement">
+                    <div className="admin-approval-placement-heading">
+                      <div>
+                        <strong>{isStu ? 'Student academic placement' : 'Staff department'}</strong>
+                        <span>{isStu ? 'Attach the applicant to the correct campus and intake. Missing placement can be completed later.' : 'Assign the staff member to a department if applicable.'}</span>
+                      </div>
+                      {isStu && <span className={'badge ' + (missingStudentPlacement.length === 0 ? 'badge-success' : 'badge-warn')}>{missingStudentPlacement.length === 0 ? 'Placement ready' : missingStudentPlacement.length + ' detail(s) missing'}</span>}
+                    </div>
+                    <div className="admin-approval-fields">
+                      {isStu && collegeCodes.some((code) => code.is_active) && (
+                        <label><span>College code</span>
+                          <select value={d.collegeCodeId} disabled={isBusy} onChange={(e) => setPendingDraftField(u.id, { collegeCodeId: e.target.value, deptId: '', programId: '', batchId: '', sectionId: '' })}>
+                            <option value="">Select college code</option>
+                            {collegeCodes.filter((code) => code.is_active).map((code) => <option key={code.id} value={code.id}>{code.code}{code.numeric_code ? '-' + code.numeric_code : ''} — {code.name}</option>)}
+                          </select>
+                        </label>
                       )}
-                      <select style={{ width: 'auto', fontSize: 12 }} value={d.deptId} onChange={(e) => { const nextD = e.target.value; const mp = nextD ? programs.filter((pr) => pr.is_active && pr.department_id === nextD) : []; setPendingDraftField(u.id, { deptId: nextD, programId: mp.length === 1 ? mp[0].id : '', batchId: '', sectionId: '' }); }}>
-                        <option value="">Dept…</option>
-                        {pDepts.map((dep) => <option key={dep.id} value={dep.id}>{dep.code}</option>)}
-                      </select>
+                      <label><span>Department</span>
+                        <select value={d.deptId} disabled={isBusy} onChange={(e) => {
+                          const nextDepartmentId = e.target.value;
+                          const matchingPrograms = nextDepartmentId ? programs.filter((program) => program.is_active && program.department_id === nextDepartmentId) : [];
+                          setPendingDraftField(u.id, { deptId: nextDepartmentId, programId: matchingPrograms.length === 1 ? matchingPrograms[0].id : '', batchId: '', sectionId: '' });
+                        }}>
+                          <option value="">Select department</option>
+                          {pDepts.map((department) => <option key={department.id} value={department.id}>{department.code} — {department.name}</option>)}
+                        </select>
+                      </label>
                       {isStu && (
                         <>
-                          <select style={{ width: 'auto', fontSize: 12 }} value={d.programId} onChange={(e) => setPendingDraftField(u.id, { programId: e.target.value, deptId: programs.find((pr) => pr.id === e.target.value)?.department_id || d.deptId, batchId: '', sectionId: '' })}>
-                            <option value="">Programme…</option>
-                            {pProgs.map((pr) => <option key={pr.id} value={pr.id}>{pr.code}</option>)}
-                          </select>
-                          <select style={{ width: 'auto', fontSize: 12 }} value={d.batchId} onChange={(e) => setPendingDraftField(u.id, { batchId: e.target.value, sectionId: '' })}>
-                            <option value="">Batch…</option>
-                            {pBatches.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-                          </select>
-                          <select style={{ width: 'auto', fontSize: 12 }} value={d.sectionId} onChange={(e) => setPendingDraftField(u.id, { sectionId: e.target.value })}>
-                            <option value="">Section…</option>
-                            {pSecs.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                          </select>
-                          <input style={{ width: 125, fontSize: 12 }} placeholder="HTN / Roll No" value={d.rollNo} onChange={(e) => setPendingDraftField(u.id, { rollNo: e.target.value })} />
+                          <label><span>Programme</span>
+                            <select value={d.programId} disabled={isBusy || !d.deptId} onChange={(e) => setPendingDraftField(u.id, { programId: e.target.value, deptId: programs.find((program) => program.id === e.target.value)?.department_id || d.deptId, batchId: '', sectionId: '' })}>
+                              <option value="">Select programme</option>
+                              {pProgs.map((program) => <option key={program.id} value={program.id}>{program.code} — {program.name}</option>)}
+                            </select>
+                          </label>
+                          <label><span>Intake batch</span>
+                            <select value={d.batchId} disabled={isBusy || !d.programId} onChange={(e) => setPendingDraftField(u.id, { batchId: e.target.value, sectionId: '' })}>
+                              <option value="">Select active batch</option>
+                              {pBatches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label}{batch.college_code_id ? '' : ' · Legacy/unscoped'}</option>)}
+                            </select>
+                          </label>
+                          <label><span>Class / section</span>
+                            <select value={d.sectionId} disabled={isBusy || !d.programId} onChange={(e) => setPendingDraftField(u.id, { sectionId: e.target.value })}>
+                              <option value="">Select section</option>
+                              {pSecs.map((section) => <option key={section.id} value={section.id}>{section.label}</option>)}
+                            </select>
+                          </label>
+                          <label><span>Student roll number</span><input value={d.rollNo} disabled={isBusy} placeholder="Optional; a temporary code may be used" onChange={(e) => setPendingDraftField(u.id, { rollNo: e.target.value })} /></label>
                         </>
                       )}
                       {(u.requested === 'faculty' || u.requested === 'hod') && (
-                        <input style={{ width: 125, fontSize: 12 }} placeholder="Employee ID" value={d.empId} onChange={(e) => setPendingDraftField(u.id, { empId: e.target.value })} />
+                        <label><span>Employee ID</span><input value={d.empId} disabled={isBusy} placeholder="Optional employee ID" onChange={(e) => setPendingDraftField(u.id, { empId: e.target.value })} /></label>
                       )}
                     </div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="btn btn-primary" style={{ padding: '4px 10px', fontSize: 12 }} disabled={Boolean(pendingDecisionId) || bulkApproveBusy} onClick={() => handleDecision(u.id, 'approved', u.requested)}>{pendingDecisionId === u.id ? 'Saving…' : 'Approve'}</button>
-                      <button type="button" className="btn btn-danger" style={{ padding: '4px 10px', fontSize: 12 }} disabled={Boolean(pendingDecisionId) || bulkApproveBusy} onClick={() => handleDecision(u.id, 'rejected', u.requested)}>Reject</button>
-                    </div>
-                  </td>
-                </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table></div>
-      </div>
+                    {isStu && missingStudentPlacement.length > 0 && (
+                      <div className="admin-approval-placement-note"><AlertCircle size={14} /> Missing {missingStudentPlacement.join(', ')}. Approval remains available; complete placement now or assign the student afterwards.</div>
+                    )}
+                  </div>
+                )}
+                <div className="admin-approval-card-footer">
+                  <span className="admin-approval-queue-state"><Clock3 size={14} /> Awaiting admin review</span>
+                  <div>
+                    <button type="button" className="btn btn-primary" disabled={isBusy} onClick={() => void handleDecision(u.id, 'approved', u.requested)}>
+                      <CheckCircle2 size={14} /> {isSaving ? 'Saving…' : 'Approve'}
+                    </button>
+                    <button type="button" className="btn btn-danger" disabled={isBusy} onClick={() => void handleDecision(u.id, 'rejected', u.requested)}>Reject</button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
 
       {!demo && (
         <>
@@ -1945,7 +2015,7 @@ export const AdminUsersPage: React.FC = () => {
                     <option value="faculty">Faculty</option>
                     <option value="hod">HOD</option>
                     <option value="exam_controller">Exam Controller</option>
-                    <option value="onboarding_staff">Onboarding Staff</option>
+                    <option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option>
                     <option value="admin">Admin</option>
                   </select>
                 )}
@@ -2359,7 +2429,7 @@ export const AdminUsersPage: React.FC = () => {
                           <option value="faculty">Faculty</option>
                           <option value="hod">HOD</option>
                           <option value="exam_controller">Exam Controller</option>
-                          <option value="onboarding_staff">Onboarding Staff</option>
+                          <option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option>
                           <option value="admin">Admin</option>
                         </select>
                         {customRoles.length > 0 && (

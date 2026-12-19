@@ -27,6 +27,7 @@ const DEMO_PROFILES: Record<UserRole, Profile> = {
   student: { id: 'demo-student', full_name: 'Aarav Sharma (Roll 101)', email: 'aarav.101@college.edu', mobile: null, role: 'student', status: 'approved', department_id: 'dept-cs' },
   exam_controller: { id: 'demo-exam', full_name: 'Dr. Vikram Nair (Controller of Examinations)', email: 'coe@college.edu', mobile: null, role: 'exam_controller', status: 'approved', department_id: null },
   onboarding_staff: { id: 'demo-onboarding', full_name: 'Kiran Desai (Onboarding Staff)', email: 'onboarding@college.edu', mobile: null, role: 'onboarding_staff', status: 'approved', department_id: null },
+  technical_support: { id: 'demo-technical-support', full_name: 'Technical Support', email: 'support@college.edu', mobile: null, role: 'technical_support', status: 'approved', department_id: null },
 };
 
 

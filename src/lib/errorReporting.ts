@@ -102,7 +102,7 @@ async function flushReports(): Promise<void> {
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('email,role,status')
+      .select('status')
       .eq('id', user.id)
       .maybeSingle();
 
@@ -111,24 +111,18 @@ async function flushReports(): Promise<void> {
       return;
     }
 
-    const reporterEmail = profile.email || user.email;
-    if (!reporterEmail) {
-      pendingReports.length = 0;
-      return;
-    }
-
     while (pendingReports.length > 0) {
       const report = pendingReports.shift()!;
-      const { error } = await supabase.from('problem_reports').insert({
-        reporter_id: user.id,
-        reporter_email: reporterEmail,
-        reporter_role: profile.role,
-        category: 'bug',
-        page_path: report.pagePath,
-        subject: report.subject,
-        description: report.description,
+      const { error } = await supabase.rpc('submit_problem_report', {
+        p_category: 'bug',
+        p_page_path: report.pagePath,
+        p_subject: report.subject,
+        p_description: report.description,
       });
-      if (error) break;
+      if (error) {
+        pendingReports.unshift(report);
+        break;
+      }
     }
   } catch {
     // Reporting must never interrupt the user's work or create another popup.
