@@ -1324,7 +1324,7 @@ export const AdminUsersPage: React.FC = () => {
             <div>
               <label style={{ fontSize: 12, fontWeight: 600 }}>Role *</label>
               <select value={newRole} onChange={(e) => setNewRole(e.target.value as UserRole)}>
-                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="admin">Admin</option>
+                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option><option value="admin">Admin</option>
               </select>
             </div>
             <div>
@@ -1523,7 +1523,7 @@ export const AdminUsersPage: React.FC = () => {
             <div>
               <label style={{ fontSize: 12, fontWeight: 600 }}>Role</label>
               <select value={editRole} onChange={(e) => setEditRole(e.target.value as UserRole)}>
-                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="admin">Admin</option>
+                <option value="student">Student</option><option value="faculty">Faculty</option><option value="hod">HOD</option><option value="exam_controller">Exam Controller</option><option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option><option value="admin">Admin</option>
               </select>
             </div>
             <div>
@@ -1735,6 +1735,7 @@ export const AdminUsersPage: React.FC = () => {
               <option value="hod">HOD ({pendingRoleCounts.hod || 0})</option>
               <option value="exam_controller">Exam Controller ({pendingRoleCounts.exam_controller || 0})</option>
               <option value="onboarding_staff">Onboarding Staff ({pendingRoleCounts.onboarding_staff || 0})</option>
+              <option value="technical_support">Technical Support ({pendingRoleCounts.technical_support || 0})</option>
               <option value="admin">Admin ({pendingRoleCounts.admin || 0})</option>
             </select>
           </label>
@@ -1807,7 +1808,7 @@ export const AdminUsersPage: React.FC = () => {
                       <option value="faculty">Faculty</option>
                       <option value="hod">HOD</option>
                       <option value="exam_controller">Exam Controller</option>
-                      <option value="onboarding_staff">Onboarding Staff</option>
+                      <option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option>
                       <option value="admin">Admin</option>
                     </select>
                   </label>
@@ -2014,7 +2015,7 @@ export const AdminUsersPage: React.FC = () => {
                     <option value="faculty">Faculty</option>
                     <option value="hod">HOD</option>
                     <option value="exam_controller">Exam Controller</option>
-                    <option value="onboarding_staff">Onboarding Staff</option>
+                    <option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option>
                     <option value="admin">Admin</option>
                   </select>
                 )}
@@ -2428,7 +2429,7 @@ export const AdminUsersPage: React.FC = () => {
                           <option value="faculty">Faculty</option>
                           <option value="hod">HOD</option>
                           <option value="exam_controller">Exam Controller</option>
-                          <option value="onboarding_staff">Onboarding Staff</option>
+                          <option value="onboarding_staff">Onboarding Staff</option><option value="technical_support">Technical Support</option>
                           <option value="admin">Admin</option>
                         </select>
                         {customRoles.length > 0 && (
