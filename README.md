@@ -14,6 +14,7 @@ A role-based academic operations system for college setup, admission, student li
 - Student
 - Exam Controller
 - Onboarding Staff
+- Technical Support
 
 ## Current canonical documentation
 
