@@ -17,7 +17,9 @@
 - The application’s actual production Supabase project has therefore **not** been confirmed.
 - The public `erp_schema_migrations` table is a separate application-level registry. An empty registry is not proof that the Supabase schema is empty or that it can be replayed.
 
-These five metadata entries are not the complete SQL migration source. No historical migration files have been invented or recreated from their names.
+A separate private repository, [`phaniinapakolla1-lang/erpfinal`](https://github.com/phaniinapakolla1-lang/erpfinal/tree/b014a06b214224a3ca152bbc873e211544cd8fa9/supabase/migrations), contains 57 SQL files in its `supabase/migrations` directory at commit `b014a06b214224a3ca152bbc873e211544cd8fa9`. Its `package.json` is version 5.6.1. The directory contains versioned scripts through 048 plus preflight/verification scripts; numeric prefixes 043, 044, 045, 046 and 047 are duplicated. The legacy repository is not the current COLLEGE-CMS source tree (version 5.8.58), and the files have not been reconciled against the actual production schema. They are historical reference material, not an executable migration chain for the current application.
+
+No migration files have been fabricated. No legacy scripts have been copied into the active `supabase/migrations` directory or applied to a database. The current reviewed change remains a deployment draft under `docs/sql`.
 
 ## Required recovery sequence
 
