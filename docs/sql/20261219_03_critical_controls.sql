@@ -523,7 +523,7 @@ USING (
 
 GRANT SELECT ON public.weekly_schedule_slot_history TO authenticated;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
-  ON public.weekly_schedule_slot_history FROM anon, authenticated;
+  ON public.weekly_schedule_slot_history FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.capture_weekly_schedule_slot_history()
 RETURNS trigger
