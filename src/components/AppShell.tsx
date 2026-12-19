@@ -23,6 +23,10 @@ interface NavGroup {
   items: Array<{ to: string; label: string; icon: React.ReactNode }>;
 }
 
+// Keep the future developer-credit line disabled until the final credit wording is approved.
+const SITE_CREDITS_ENABLED = false;
+const SITE_CREDITS_TEXT = 'Designed and developed by [approved developer credit]';
+
 const ROLE_GROUPS: Record<UserRole, NavGroup[]> = {
   admin: [
     {
@@ -176,6 +180,12 @@ const ROLE_GROUPS: Record<UserRole, NavGroup[]> = {
         { to: '/calendar', label: 'Academic Calendar', icon: <Calendar size={17} /> },
         { to: '/settings', label: 'Profile & Settings', icon: <Settings size={17} /> },
       ],
+    },
+  ],
+  technical_support: [
+    {
+      group: 'Technical Support',
+      items: [{ to: '/technical_support', label: 'Support Inbox', icon: <Flag size={17} /> }],
     },
   ],
 };
@@ -599,7 +609,7 @@ export const AppShell: React.FC = () => {
             <button type="button" className="btn" onClick={() => setShowFaqModal(true)} title="Open Step-by-Step Module FAQs & Google Drive Video Guides" data-guide="Opens step-by-step FAQs for uploading PDFs to Google Drive, sharing links, and fixing crashes.">
               <HelpCircle size={16} /> <span>FAQs</span>
             </button>
-            <button type="button" className="btn" onClick={() => setShowReportModal(true)} title="Report a problem to Admin">
+            <button type="button" className="btn" onClick={() => setShowReportModal(true)} title="Report a problem to Admin and Technical Support">
               <Flag size={15} /> <span>Report Problem</span>
             </button>
             <button className="btn" onClick={toggleTheme} title={`Theme: ${theme === 'liquid-glass-dark' ? 'Liquid Glass Dark' : theme} (click to cycle)`}>
@@ -648,6 +658,11 @@ export const AppShell: React.FC = () => {
             </div>
           )}
           <Outlet />
+          {SITE_CREDITS_ENABLED && (profile.role === 'student' || profile.role === 'faculty') && (
+            <div className="no-print" style={{ padding: '8px 24px 14px', textAlign: 'center', fontSize: 11, color: 'var(--text-muted)' }}>
+              {SITE_CREDITS_TEXT}
+            </div>
+          )}
         </div>
         <nav className="erp-mobile-bottom-nav no-print" aria-label="Mobile quick navigation">
           {groups
@@ -749,7 +764,7 @@ export const AppShell: React.FC = () => {
         >
           <div className="card" style={{ maxWidth: 460, width: '100%', boxShadow: 'var(--shadow-md)' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 style={{ fontSize: 17, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Flag size={17} color="var(--danger)" /> Report a Problem to Admin</h2>
+              <h2 style={{ fontSize: 17, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Flag size={17} color="var(--danger)" /> Report a Problem to Admin &amp; Technical Support</h2>
               <button type="button" className="btn" style={{ padding: '4px 7px' }} onClick={() => setShowReportModal(false)}><X size={15} /></button>
             </div>
             <form
@@ -757,7 +772,7 @@ export const AppShell: React.FC = () => {
                 e.preventDefault();
                 if (!repSubject.trim() || !repDesc.trim()) return;
                 if (isDemoUser) {
-                  setShellToast({ type: 'success', text: 'Problem report submitted to Admin (Demo).' });
+                  setShellToast({ type: 'success', text: 'Problem report submitted to Admin and Technical Support (Demo).' });
                   setShowReportModal(false);
                   setRepSubject(''); setRepDesc('');
                   return;
@@ -771,7 +786,7 @@ export const AppShell: React.FC = () => {
                     p_description: repDesc.trim(),
                   });
                   if (error) throw error;
-                  setShellToast({ type: 'success', text: 'Report sent directly to Admin!' });
+                  setShellToast({ type: 'success', text: 'Report sent to Admin and Technical Support!' });
                   setShowReportModal(false);
                   setRepSubject('');
                   setRepDesc('');
@@ -803,7 +818,7 @@ export const AppShell: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" className="btn" onClick={() => setShowReportModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={repBusy}>{repBusy ? 'Sending...' : 'Send to Admin'}</button>
+                <button type="submit" className="btn btn-primary" disabled={repBusy}>{repBusy ? 'Sending...' : 'Send to Admin &amp; Technical Support'}</button>
               </div>
             </form>
           </div>
