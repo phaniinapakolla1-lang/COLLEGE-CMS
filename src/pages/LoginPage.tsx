@@ -98,16 +98,12 @@ export const LoginPage: React.FC = () => {
       setError('Email services are not configured. Registration and password-reset emails are temporarily unavailable.');
       return false;
     }
-    const { data, error: rpcErr } = await supabase.rpc('check_and_log_smtp_limit', {
-      p_event_type: eventType,
-      p_email: targetEmail,
+    if (eventType !== 'signup') return true;
+    const { data, error: rpcErr } = await supabase.functions.invoke('auth-by-identifier', {
+      body: { action: 'signup_preflight', identifier: targetEmail },
     });
     if (rpcErr || !data || typeof data.allowed !== 'boolean') {
-      if (rpcErr?.code === '42501' || /permission denied/i.test(rpcErr?.message || '')) {
-        setError('The secure email-limit service is not available to public signup/reset requests. No email was sent. Please contact the College Administrator.');
-      } else {
-        setError('We could not verify the email sending limit. For security, this request was not sent. Please try again shortly or contact the administrator.');
-      }
+      setError('We could not verify the email sending limit. For security, this request was not sent. Please try again shortly or contact the administrator.');
       return false;
     }
     if (data.allowed === false) {
