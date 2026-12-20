@@ -31,7 +31,6 @@ These documents were prepared from the current main-branch source and a read-onl
 - [Security Definer Review](docs/SECURITY_DEFINER_REVIEW.md) — initial function grant audit and targeted controls.
 - [Role Permission Test Matrix](docs/ROLE_PERMISSION_TEST_MATRIX.md) — required positive and negative tests for each role.
 - [Backup & Restore Runbook](docs/OPERATIONS_BACKUP_AND_RESTORE.md) — database, Storage, source and deployment recovery procedure.
-- [Vercel Deployment Setup](docs/VERCEL_DEPLOYMENT_SETUP.md) — project wiring, Node version, SPA routing, required environment variables and smoke tests.
 
 ## Supporting project records
 
