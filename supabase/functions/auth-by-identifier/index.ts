@@ -5,7 +5,7 @@ const corsHeaders = {
   "Content-Type": "application/json",
 };
 
-type Action = "login" | "password_reset" | "verify_reset_otp";
+type Action = "login" | "password_reset" | "verify_reset_otp" | "signup_preflight";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -62,16 +62,15 @@ async function authRequest(path: string, body: unknown, accessToken?: string): P
   });
 }
 
-async function enforcePasswordResetLimit(email: string): Promise<boolean> {
+async function checkEmailLimit(email: string, eventType: "signup" | "password_reset"): Promise<any> {
   const response = await fetch(supabaseUrl + "/rest/v1/rpc/check_and_log_smtp_limit", {
     method: "POST",
     headers: gatewayHeaders(serviceRoleKey),
-    body: JSON.stringify({ p_event_type: "password_reset", p_email: email }),
+    body: JSON.stringify({ p_event_type: eventType, p_email: email }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) return false;
-  const result = await response.json();
-  return result?.allowed === true;
+  if (!response.ok) throw new Error("EMAIL_LIMIT_UNAVAILABLE");
+  return response.json();
 }
 
 function isAllowedRedirect(value: string): boolean {
@@ -115,11 +114,28 @@ Deno.serve(async (req: Request) => {
 
   const action = input.action as Action;
   const identifier = typeof input.identifier === "string" ? input.identifier.trim() : "";
-  if (!["login", "password_reset", "verify_reset_otp"].includes(action)) {
+  if (!["login", "password_reset", "verify_reset_otp", "signup_preflight"].includes(action)) {
     return json({ error: "Unsupported authentication action" }, 400);
   }
   if (!identifier || identifier.length > 180 || /[\u0000-\u001f]/.test(identifier)) {
     return json({ error: "Enter a valid email or student identifier" }, 400);
+  }
+
+  if (action === "signup_preflight") {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(identifier)) {
+      return json({ error: "Enter a valid email address" }, 400);
+    }
+    try {
+      const result = await checkEmailLimit(identifier, "signup");
+      return json({
+        allowed: result?.allowed === true,
+        limit: Number(result?.limit || 150),
+        retry_after_seconds: Number(result?.retry_after_seconds || 0),
+      });
+    } catch {
+      console.error("Signup email limit service unavailable");
+      return json({ error: "We could not verify the email sending limit. Please try again shortly." }, 503);
+    }
   }
 
   let email: string | null;
@@ -155,8 +171,14 @@ Deno.serve(async (req: Request) => {
   if (action === "password_reset") {
     // Do not reveal whether the identifier maps to a registered account.
     if (!email) return json({ ok: true });
-    const allowed = await enforcePasswordResetLimit(email);
-    if (!allowed) return json({ ok: true });
+    let limitResult: any;
+    try {
+      limitResult = await checkEmailLimit(email, "password_reset");
+    } catch {
+      console.error("Password reset email limit service unavailable");
+      return json({ error: "Password reset is temporarily unavailable" }, 502);
+    }
+    if (limitResult?.allowed !== true) return json({ ok: true });
     const redirectTo = typeof input.redirectTo === "string" ? input.redirectTo : "";
     const safeRedirect = isAllowedRedirect(redirectTo)
       ? redirectTo
