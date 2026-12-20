@@ -26,7 +26,7 @@ test('Cloudflare preflight accepts the selected public Supabase URL and publisha
   const result = runPreflight({}, [
     'VITE_SUPABASE_URL=https://rtfocxezjevrmopsddif.supabase.co',
     'VITE_SUPABASE_ANON_KEY=sb_publishable_test_public_key_1234567890',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.status, 0, result.stderr);
 });
 
@@ -38,7 +38,7 @@ test('Cloudflare preflight fails when the Supabase configuration is missing', ()
 
 test('Cloudflare preflight rejects a service-role JWT', () => {
   const payload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
-  const serviceRoleJwt = `header.${payload}.signature-padding-that-makes-it-long-enough`;
+  const serviceRoleJwt = 'header.' + payload + '.signature-padding-that-makes-it-long-enough';
   const result = runPreflight({
     VITE_SUPABASE_URL: 'https://rtfocxezjevrmopsddif.supabase.co',
     VITE_SUPABASE_ANON_KEY: serviceRoleJwt,
