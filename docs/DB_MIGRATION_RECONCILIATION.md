@@ -14,7 +14,7 @@
   - `20261216105638 fix_admin_approve_student_code_required_20261216`
   - `20261216105717 canonical_student_code_roll_number_20261216`
 - A separate project named `erp final` is also present in the linked Supabase account, but its database could not be inspected with the available connection.
-- The application’s actual production Supabase project has therefore **not** been confirmed.
+- The application’s production Supabase target is now confirmed from Cloudflare Workers Builds configuration: `college-cms` points to `https://rtfocxezjevrmopsddif.supabase.co` (project `rtfocxezjevrmopsddif`). The separate `erpfinal` Worker points at a different Supabase project and is not the target of this release.
 - The public `erp_schema_migrations` table is a separate application-level registry. An empty registry is not proof that the Supabase schema is empty or that it can be replayed.
 
 A separate private repository, [`phaniinapakolla1-lang/erpfinal`](https://github.com/phaniinapakolla1-lang/erpfinal/tree/b014a06b214224a3ca152bbc873e211544cd8fa9/supabase/migrations), contains 57 SQL files in its `supabase/migrations` directory at commit `b014a06b214224a3ca152bbc873e211544cd8fa9`. Its `package.json` is version 5.6.1. The directory contains versioned scripts through 048 plus preflight/verification scripts; numeric prefixes 043, 044, 045, 046 and 047 are duplicated. The legacy repository is not the current COLLEGE-CMS source tree (version 5.8.58), and the files have not been reconciled against the actual production schema. They are historical reference material, not an executable migration chain for the current application.
@@ -23,8 +23,8 @@ No migration files have been fabricated. No legacy scripts have been copied into
 
 ## Required recovery sequence
 
-1. Confirm the real production project by checking the deployed application’s Supabase URL/project reference in the authorized hosting configuration. Do not infer it from a project name.
-2. Take a verified backup and create a staging/restore copy first.
+1. Production project identity is confirmed from the `college-cms` Cloudflare Worker build configuration. Keep `erpfinal` separate.
+2. Take a verified backup and create a staging/restore copy first. A Supabase development branch currently incurs an estimated USD $0.01344/hour and does not copy production data; do not create it without budget approval and a verified backup/restore plan.
 3. Link the Supabase CLI to that confirmed project using an operator-controlled database credential.
 4. Pull the current remote schema into a baseline migration using the official CLI workflow. Review the generated SQL for extensions, policies, functions, triggers, grants, views and ownership.
 5. Compare the local migration list with the remote migration list. Resolve drift only after inspecting the actual schema.
