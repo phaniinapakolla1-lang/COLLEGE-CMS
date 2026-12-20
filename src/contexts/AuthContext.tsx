@@ -31,17 +31,23 @@ const DEMO_PROFILES: Record<UserRole, Profile> = {
 };
 
 
-const resolveStudentLoginEmail = async (identifier: string): Promise<string> => {
-  const { data, error } = await supabase.rpc('resolve_login_email', { p_identifier: identifier.trim() });
+async function invokeIdentifierAuth(body: Record<string, unknown>): Promise<any> {
+  const { data, error } = await supabase.functions.invoke('auth-by-identifier', { body });
   if (error) {
-    if (error.code === '42501' || /permission denied/i.test(error.message || '')) {
-      throw new Error('Roll-number sign-in is not currently available. Please use your registered email address; the secure roll-number lookup service needs administrator configuration.');
+    let message = 'Authentication service is temporarily unavailable. Please try again.';
+    try {
+      const response = (error as any).context;
+      if (response instanceof Response) {
+        const payload = await response.clone().json();
+        if (typeof payload?.error === 'string' && payload.error.trim()) message = payload.error;
+      }
+    } catch {
+      // Keep the generic message; do not expose provider internals.
     }
-    throw new Error('Could not verify that roll number. Please try your registered email or contact the administrator.');
+    throw new Error(message);
   }
-  if (!data) throw new Error('No student account was found for that Roll Number. Check the number or use your registered email.');
-  return String(data);
-};
+  return data;
+}
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -157,24 +163,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     checkingRoleRef.current = true;
     try {
-      let resolvedEmail = email.trim();
-      if (!resolvedEmail.includes('@')) {
-        resolvedEmail = await resolveStudentLoginEmail(resolvedEmail);
-      }
       const withTimeout = <T,>(promise: PromiseLike<T>, ms: number, msg: string): Promise<T> =>
         Promise.race([
           Promise.resolve(promise),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error(msg)), ms)),
         ]);
-      const { data, error } = await withTimeout(
-        supabase.auth.signInWithPassword({ email: resolvedEmail, password }),
-        15000,
-        'Sign-in timed out. Please check your internet connection and Supabase URL, then try again.'
-      );
-      if (error) throw error;
-      if (data.user) {
+
+      let signedInUser: { id: string } | null = null;
+      const identifier = email.trim();
+      if (identifier.includes('@')) {
+        const { data, error } = await withTimeout(
+          supabase.auth.signInWithPassword({ email: identifier, password }),
+          15000,
+          'Sign-in timed out. Please check your internet connection and try again.'
+        );
+        if (error) throw error;
+        signedInUser = data.user;
+      } else {
+        const authResult = await withTimeout(
+          invokeIdentifierAuth({ action: 'login', identifier, password }),
+          15000,
+          'Sign-in timed out. Please check your internet connection and try again.'
+        );
+        if (!authResult?.access_token || !authResult?.refresh_token) {
+          throw new Error('Invalid email, Roll Number or Hall Ticket Number, or password.');
+        }
+        const { data, error } = await withTimeout(
+          supabase.auth.setSession({
+            access_token: authResult.access_token,
+            refresh_token: authResult.refresh_token,
+          }),
+          15000,
+          'Could not establish your sign-in session. Please try again.'
+        );
+        if (error) throw error;
+        signedInUser = data.user;
+      }
+
+      if (signedInUser) {
         const { data: prof, error: profErr } = await withTimeout(
-          supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle(),
+          supabase.from('profiles').select('*').eq('id', signedInUser.id).maybeSingle(),
           12000,
           'Profile lookup timed out. Please refresh and try again.'
         );
@@ -203,35 +231,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [recovering, setRecovering] = useState(false);
 
-  const requestPasswordReset = async (email: string) => {
+  const requestPasswordReset = async (identifier: string) => {
     if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
-    let targetEmail = email.trim();
-    if (!targetEmail.includes('@')) {
-      targetEmail = await resolveStudentLoginEmail(targetEmail);
-    }
-    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo: window.location.origin });
-    if (error) throw error;
+    const result = await invokeIdentifierAuth({
+      action: 'password_reset',
+      identifier: identifier.trim(),
+      redirectTo: window.location.origin,
+    });
+    if (!result?.ok) throw new Error('Password reset is temporarily unavailable. Please try again.');
   };
 
   const verifyRecoveryOtpAndReset = async (identifier: string, otpCode: string, newPassword: string) => {
     if (!isSupabaseConfigured) throw new Error('System is not configured.');
-    let targetEmail = identifier.trim();
-    if (!targetEmail.includes('@')) {
-      targetEmail = await resolveStudentLoginEmail(targetEmail);
-    }
     checkingRoleRef.current = true;
     try {
-      const { error: otpErr } = await supabase.auth.verifyOtp({
-        email: targetEmail.toLowerCase(),
+      await invokeIdentifierAuth({
+        action: 'verify_reset_otp',
+        identifier: identifier.trim(),
         token: otpCode.trim(),
-        type: 'recovery',
+        newPassword,
       });
-      if (otpErr) throw otpErr;
-
-      const { error: updErr } = await supabase.auth.updateUser({ password: newPassword });
-      if (updErr) throw updErr;
-
-      await supabase.auth.signOut();
       setProfile(null);
       setRecovering(false);
     } finally {
