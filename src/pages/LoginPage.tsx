@@ -138,8 +138,6 @@ export const LoginPage: React.FC = () => {
       } else if (mode === 'reset') {
         if (!resetOtpSent) {
           if (!identifier.trim()) { setError('Enter your registered email or Hall Ticket Number first.'); return; }
-          const ok = await checkHourlyLimit('password_reset', identifier.trim());
-          if (!ok) return;
           await requestPasswordReset(identifier);
           setResetOtpSent(true);
           setInfo('A 6-digit OTP code has been sent to your email. Enter the code and your new password below.');
