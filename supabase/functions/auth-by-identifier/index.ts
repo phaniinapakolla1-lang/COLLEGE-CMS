@@ -122,7 +122,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "signup_preflight") {
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(identifier)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
       return json({ error: "Enter a valid email address" }, 400);
     }
     try {
