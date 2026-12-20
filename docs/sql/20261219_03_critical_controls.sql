@@ -19,6 +19,11 @@
 
 BEGIN;
 
+-- Keep the database role enum aligned with the application role model.
+-- The new label is not referenced by statements later in this transaction.
+ALTER TYPE public.user_role ADD VALUE IF NOT EXISTS 'technical_support';
+
+
 -- ---------------------------------------------------------------------------
 -- 1. Standardize historical attendance with the canonical student RPC formula.
 -- Keep existing view columns in their existing order. od_count is appended to
@@ -689,6 +694,17 @@ $function$;
 
 REVOKE EXECUTE ON FUNCTION public.next_certificate_number(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.next_certificate_number(text) TO authenticated;
+
+-- Pre-authentication lookups and SMTP quota accounting are internal to the
+-- auth-by-identifier Edge Function. Do not expose their SECURITY DEFINER RPCs
+-- directly through the browser/Data API.
+REVOKE EXECUTE ON FUNCTION public.resolve_login_email(text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.resolve_login_email(text) TO service_role;
+
+REVOKE EXECUTE ON FUNCTION public.check_and_log_smtp_limit(text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_and_log_smtp_limit(text, text) TO service_role;
 
 -- The migration registry is an operator-owned control surface, not a client RPC.
 REVOKE EXECUTE ON FUNCTION public.record_erp_migration(text, text, text)
