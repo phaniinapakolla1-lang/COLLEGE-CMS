@@ -8,8 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "deploy:cf-pages": "npm run build && npx wrangler pages deploy dist --project-name erpfinal",
-    "deploy:cf-workers": "npm run build && npx wrangler deploy"
+    "deploy:cf-workers": "node scripts/check-cloudflare-env.mjs && npm run build && npx wrangler deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
