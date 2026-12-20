@@ -32,6 +32,8 @@ These documents were prepared from the current main-branch source and a read-onl
 - [Role Permission Test Matrix](docs/ROLE_PERMISSION_TEST_MATRIX.md) — required positive and negative tests for each role.
 - [Backup & Restore Runbook](docs/OPERATIONS_BACKUP_AND_RESTORE.md) — database, Storage, source and deployment recovery procedure.
 
+- [Cloudflare Workers deployment](CLOUDFLARE_DEPLOY.md) — selected Worker, public Supabase build variables, deployment and smoke checks.
+
 ## Supporting project records
 
 - [Project handover](docs/CHATGPT_NEW_CHAT_HANDOVER_2026-12-17.md)
@@ -67,12 +69,12 @@ Only public Supabase URL and anon key belong in frontend variables. Never put a 
 
 ### Current source-tree caveats
 
-- The current tracked tree does not contain a tests directory, although package.json defines a test script that references tests/*.test.mjs. Review/restore the intended test source before treating that command as usable.
+- The tracked tests directory contains source-level regression tests. They do not replace live Supabase RLS and role-negative tests.
 - The current tracked tree does not contain a supabase/migrations directory. The live database has migration metadata; reconcile and check in the exact source migration chain before attempting schema changes.
 - The Admin Oversight screen exports selected datasets; it is not a complete database/Auth/storage backup and restore system.
 - The fee page stores an external fee portal URL; it does not implement an internal fee ledger or payment processing.
 - Timetable entries are recurring weekly slots projected into dates; a complete dated historical timetable snapshot is not currently evidenced.
-- Deployment instructions/configuration require reconciliation before deploying. In particular, confirm the actual Cloudflare Pages/Worker target and Node version before invoking a deploy script.
+- Cloudflare Workers deployment targets the existing `college-cms` Worker. `npm run deploy:cf-workers` validates the public Supabase build variables, builds the app, and deploys using `wrangler.jsonc`. See [Cloudflare deployment](CLOUDFLARE_DEPLOY.md).
 
 ## Audit boundary
 
