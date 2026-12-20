@@ -6,17 +6,17 @@ function parseEnvFile(filePath) {
   const values = {};
   const source = readFileSync(filePath, 'utf8');
 
-  for (const rawLine of source.split(/\\r?\\n/)) {
+  for (const rawLine of source.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-    const match = line.match(/^(?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/);
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
     if (!match) continue;
 
     let value = match[2].trim();
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     } else {
-      value = value.replace(/\\s+#.*$/, '').trim();
+      value = value.replace(/\s+#.*$/, '').trim();
     }
     values[match[1]] = value;
   }
@@ -36,7 +36,7 @@ const urlValue = process.env.VITE_SUPABASE_URL || fileValues.VITE_SUPABASE_URL |
 const keyValue = process.env.VITE_SUPABASE_ANON_KEY || fileValues.VITE_SUPABASE_ANON_KEY || '';
 
 function fail(message) {
-  process.stderr.write(`Cloudflare deploy preflight failed: ${message}\\n`);
+  process.stderr.write('Cloudflare deploy preflight failed: ' + message + '\n');
   process.exit(1);
 }
 
@@ -66,9 +66,9 @@ if (keyValue.split('.').length === 3) {
       fail('a service-role JWT must never be included in a browser build.');
     }
   } catch {
-    // Modern publishable keys are not JWTs; malformed non-JWT public keys are
-    // rejected by Supabase at runtime, so this branch deliberately does not log the key.
+    // Modern publishable keys are not JWTs; malformed JWT-shaped values are
+    // rejected by Supabase at runtime. This branch deliberately does not log the key.
   }
 }
 
-process.stdout.write('Cloudflare deploy preflight passed: public Supabase configuration is present.\\n');
+process.stdout.write('Cloudflare deploy preflight passed: public Supabase configuration is present.\n');
