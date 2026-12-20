@@ -1,6 +1,6 @@
 # Supabase migration source-control reconciliation
 
-**Status: NOT COMPLETE — production target and historical SQL chain must be verified first.**
+**Status: PARTIALLY COMPLETE — production target confirmed; historical migration baseline, backup and staging validation remain outstanding.**
 
 ## What was verified
 
@@ -14,7 +14,7 @@
   - `20261216105638 fix_admin_approve_student_code_required_20261216`
   - `20261216105717 canonical_student_code_roll_number_20261216`
 - A separate project named `erp final` is also present in the linked Supabase account, but its database could not be inspected with the available connection.
-- The application’s production Supabase target is now confirmed from Cloudflare Workers Builds configuration: `college-cms` points to `https://rtfocxezjevrmopsddif.supabase.co` (project `rtfocxezjevrmopsddif`). The separate `erpfinal` Worker points at a different Supabase project and is not the target of this release.
+- The application’s production Supabase target is confirmed from Cloudflare Workers Builds configuration: `college-cms` points to `https://rtfocxezjevrmopsddif.supabase.co` (project `rtfocxezjevrmopsddif`). The separate `erpfinal` Worker points at another Supabase project and is not the target of this release.
 - The public `erp_schema_migrations` table is a separate application-level registry. An empty registry is not proof that the Supabase schema is empty or that it can be replayed.
 
 A separate private repository, [`phaniinapakolla1-lang/erpfinal`](https://github.com/phaniinapakolla1-lang/erpfinal/tree/b014a06b214224a3ca152bbc873e211544cd8fa9/supabase/migrations), contains 57 SQL files in its `supabase/migrations` directory at commit `b014a06b214224a3ca152bbc873e211544cd8fa9`. Its `package.json` is version 5.6.1. The directory contains versioned scripts through 048 plus preflight/verification scripts; numeric prefixes 043, 044, 045, 046 and 047 are duplicated. The legacy repository is not the current COLLEGE-CMS source tree (version 5.8.58), and the files have not been reconciled against the actual production schema. They are historical reference material, not an executable migration chain for the current application.
