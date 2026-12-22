@@ -70,7 +70,7 @@ Only public Supabase URL and anon key belong in frontend variables. Never put a 
 ### Current source-tree caveats
 
 - The tracked tests directory contains source-level regression tests. They do not replace live Supabase RLS and role-negative tests.
-- The current tracked tree does not contain a supabase/migrations directory. The live database has migration metadata; reconcile and check in the exact source migration chain before attempting schema changes.
+- The tracked tree contains two incremental files under `supabase/migrations/` (private identifier authentication/support role and anonymous Admin RPC hardening). Both are recorded in the confirmed production project's Supabase migration history. The complete historical baseline is still unrecovered; do not infer that these two files constitute the full schema history or replay older scripts without reconciliation.
 - The Admin Oversight screen exports selected datasets; it is not a complete database/Auth/storage backup and restore system.
 - The fee page stores an external fee portal URL; it does not implement an internal fee ledger or payment processing.
 - Timetable entries are recurring weekly slots projected into dates; a complete dated historical timetable snapshot is not currently evidenced.
