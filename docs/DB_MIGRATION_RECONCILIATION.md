@@ -6,6 +6,7 @@
 
 - Repository: `phaniinapakolla1-lang/COLLEGE-CMS`, default branch `main`, inspected HEAD `2b94e83b632d69b69269ce87f4aa36942159095b`.
 - Production Supabase project: `rtfocxezjevrmopsddif` (active/healthy, PostgreSQL 17.12).
+- The production application target is independently confirmed in the Cloudflare Workers Builds configuration: `college-cms` points to `https://rtfocxezjevrmopsddif.supabase.co` (project `rtfocxezjevrmopsddif`). Keep the separate `erpfinal` Worker and its Supabase project distinct.
 - The repository contains two incremental source migrations:
   - `supabase/migrations/20261220044744_private_auth_rpc_and_support_role.sql`
   - `supabase/migrations/20261220044932_revoke_anon_exec_admin_definer_functions.sql`
